@@ -1,0 +1,108 @@
+{% extends "layouts/app.html" %}
+{% block title %}{{ competitor.name }} bewerken{% endblock %}
+{% block content %}
+<div class="max-w-2xl">
+    <div class="mb-8">
+        <a href="/competitors" class="text-sm" style="color:var(--text-muted)">&larr; Terug naar concurrenten</a>
+        <h1 class="text-2xl font-bold tracking-tight mt-2" style="color:var(--text-main)">{{ competitor.name }} bewerken</h1>
+    </div>
+
+    <form method="POST" action="/competitors/{{ competitor.id }}" class="rounded-xl border p-6 space-y-5"
+          style="background:var(--bg-surface);border-color:var(--border)">
+
+        <div>
+            <label class="block text-sm font-medium mb-1.5" style="color:var(--text-main)">Naam *</label>
+            <input type="text" name="name" required value="{{ competitor.name }}"
+                   class="w-full px-3 py-2 rounded-lg border text-sm outline-none"
+                   style="background:var(--bg-base);border-color:var(--border);color:var(--text-main)">
+        </div>
+
+        <div>
+            <label class="block text-sm font-medium mb-1.5" style="color:var(--text-main)">Website URL *</label>
+            <input type="text" name="base_url" required value="{{ competitor.base_url }}"
+                   class="w-full px-3 py-2 rounded-lg border text-sm outline-none"
+                   style="background:var(--bg-base);border-color:var(--border);color:var(--text-main)">
+        </div>
+
+        <div class="grid grid-cols-2 gap-4">
+            <div>
+                <label class="block text-sm font-medium mb-1.5" style="color:var(--text-main)">Scrape interval (uren)</label>
+                <input type="number" name="scrape_interval_hours" value="{{ competitor.scrape_interval_hours }}" min="1"
+                       class="w-full px-3 py-2 rounded-lg border text-sm outline-none"
+                       style="background:var(--bg-base);border-color:var(--border);color:var(--text-main)">
+            </div>
+            <div>
+                <label class="block text-sm font-medium mb-1.5" style="color:var(--text-main)">Vertraging (ms)</label>
+                <input type="number" name="request_delay_ms" value="{{ competitor.scraper_config.request_delay_ms if competitor.scraper_config else 3000 }}" min="3000"
+                       class="w-full px-3 py-2 rounded-lg border text-sm outline-none"
+                       style="background:var(--bg-base);border-color:var(--border);color:var(--text-main)">
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+            <input type="checkbox" name="is_active" id="is_active" value="true"
+                   {% if competitor.is_active %}checked{% endif %}>
+            <label for="is_active" class="text-sm" style="color:var(--text-main)">Actief</label>
+        </div>
+
+        <div>
+            <label class="block text-sm font-medium mb-1.5" style="color:var(--text-main)">Notities</label>
+            <textarea name="notes" rows="2"
+                      class="w-full px-3 py-2 rounded-lg border text-sm outline-none resize-none"
+                      style="background:var(--bg-base);border-color:var(--border);color:var(--text-main)">{{ competitor.notes or '' }}</textarea>
+        </div>
+
+        <details class="border rounded-lg p-4" style="border-color:var(--border)">
+            <summary class="text-sm font-medium cursor-pointer" style="color:var(--text-main)">Geavanceerde instellingen</summary>
+            <div class="mt-4 space-y-4">
+                <div class="flex items-center gap-2">
+                    <input type="checkbox" name="needs_javascript" id="needs_js" value="true"
+                           {% if competitor.scraper_config and competitor.scraper_config.needs_javascript %}checked{% endif %}>
+                    <label for="needs_js" class="text-sm" style="color:var(--text-main)">Website heeft JavaScript nodig</label>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-1.5" style="color:var(--text-main)">Prijs CSS selector</label>
+                    <input type="text" name="price_selector"
+                           value="{{ competitor.scraper_config.price_selector or '' if competitor.scraper_config else '' }}"
+                           class="w-full px-3 py-2 rounded-lg border text-sm outline-none font-mono"
+                           style="background:var(--bg-base);border-color:var(--border);color:var(--text-main)">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-1.5" style="color:var(--text-main)">Productnaam CSS selector</label>
+                    <input type="text" name="name_selector"
+                           value="{{ competitor.scraper_config.name_selector or '' if competitor.scraper_config else '' }}"
+                           class="w-full px-3 py-2 rounded-lg border text-sm outline-none font-mono"
+                           style="background:var(--bg-base);border-color:var(--border);color:var(--text-main)">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-1.5" style="color:var(--text-main)">Voorraad CSS selector</label>
+                    <input type="text" name="stock_selector"
+                           value="{{ competitor.scraper_config.stock_selector or '' if competitor.scraper_config else '' }}"
+                           class="w-full px-3 py-2 rounded-lg border text-sm outline-none font-mono"
+                           style="background:var(--bg-base);border-color:var(--border);color:var(--text-main)">
+                </div>
+            </div>
+        </details>
+
+        <div class="flex items-center justify-between">
+            <div class="flex gap-3">
+                <button type="submit" class="px-4 py-2 rounded-lg text-sm font-medium"
+                        style="background:var(--accent);color:var(--accent-text)">
+                    Opslaan
+                </button>
+                <a href="/competitors" class="px-4 py-2 rounded-lg text-sm font-medium border"
+                   style="border-color:var(--border);color:var(--text-main)">
+                    Annuleren
+                </a>
+            </div>
+            <form method="POST" action="/competitors/{{ competitor.id }}/delete"
+                  onsubmit="return confirm('Weet je zeker dat je {{ competitor.name }} wilt verwijderen? Alle gekoppelde producten worden ook verwijderd.')">
+                <button type="submit" class="px-4 py-2 rounded-lg text-sm font-medium"
+                        style="color:var(--red-text)">
+                    Verwijderen
+                </button>
+            </form>
+        </div>
+    </form>
+</div>
+{% endblock %}

@@ -1,0 +1,66 @@
+{% extends "layouts/app.html" %}
+{% block title %}Alerts{% endblock %}
+{% block content %}
+<div class="max-w-4xl">
+    <div class="flex items-center justify-between mb-8">
+        <div>
+            <h1 class="text-2xl font-bold tracking-tight" style="color:var(--text-main)">Prijsalerts</h1>
+            <p class="text-sm mt-1" style="color:var(--text-muted)">Meldingen wanneer concurrenten goedkoper zijn</p>
+        </div>
+        {% if alerts %}
+        <form method="POST" action="/alerts/read-all">
+            <button type="submit" class="px-3 py-1.5 rounded-lg text-sm font-medium border"
+                    style="border-color:var(--border);color:var(--text-main)">
+                Alles gelezen
+            </button>
+        </form>
+        {% endif %}
+    </div>
+
+    {% if alerts %}
+    <div class="space-y-2">
+        {% for alert in alerts %}
+        <div class="rounded-xl border p-4 flex items-center justify-between {% if not alert.is_read %}ring-1{% endif %}"
+             style="background:var(--bg-surface);border-color:var(--border);{% if not alert.is_read %}ring-color:var(--red-border){% endif %}">
+            <div class="flex-1">
+                <div class="flex items-center gap-2">
+                    {% if not alert.is_read %}
+                    <span class="w-2 h-2 rounded-full" style="background:var(--red-text)"></span>
+                    {% endif %}
+                    <span class="text-sm font-medium" style="color:var(--text-main)">
+                        {{ alert.tracked_product.beam_article_name or 'Onbekend artikel' }}
+                    </span>
+                    <span class="text-xs px-2 py-0.5 rounded-full"
+                          style="background:var(--red-bg);color:var(--red-text)">
+                        Concurrent goedkoper
+                    </span>
+                </div>
+                <div class="text-xs mt-1" style="color:var(--text-muted)">
+                    {{ alert.tracked_product.competitor.name if alert.tracked_product else '' }}
+                    &middot;
+                    Jouw prijs: &euro;{{ "%.2f"|format(alert.my_price|float) if alert.my_price else '-' }}
+                    &middot;
+                    Hun prijs: &euro;{{ "%.2f"|format(alert.competitor_price|float) if alert.competitor_price else '-' }}
+                    &middot;
+                    Verschil: &euro;{{ "%.2f"|format(alert.price_difference|float) if alert.price_difference else '-' }}
+                    ({{ "%.1f"|format(alert.percentage_difference|float) if alert.percentage_difference else '-' }}%)
+                    &middot;
+                    {{ alert.created_at.strftime('%d-%m-%Y %H:%M') }}
+                </div>
+            </div>
+            {% if not alert.is_read %}
+            <form method="POST" action="/alerts/{{ alert.id }}/read">
+                <button type="submit" class="text-xs px-2 py-1 rounded border"
+                        style="border-color:var(--border);color:var(--text-muted)">Gelezen</button>
+            </form>
+            {% endif %}
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="rounded-xl border p-12 text-center" style="background:var(--bg-surface);border-color:var(--border)">
+        <p class="text-sm" style="color:var(--text-muted)">Geen alerts. Alles is op orde!</p>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

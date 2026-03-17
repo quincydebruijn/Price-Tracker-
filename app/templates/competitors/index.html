@@ -1,0 +1,69 @@
+{% extends "layouts/app.html" %}
+{% block title %}Concurrenten{% endblock %}
+{% block content %}
+<div class="max-w-5xl">
+    <div class="flex items-center justify-between mb-8">
+        <div>
+            <h1 class="text-2xl font-bold tracking-tight" style="color:var(--text-main)">Concurrenten</h1>
+            <p class="text-sm mt-1" style="color:var(--text-muted)">Webshops die je monitort</p>
+        </div>
+        <a href="/competitors/create" class="px-4 py-2 rounded-lg text-sm font-medium"
+           style="background:var(--accent);color:var(--accent-text)">
+            + Concurrent toevoegen
+        </a>
+    </div>
+
+    {% if competitors %}
+    <div class="space-y-3">
+        {% for c in competitors %}
+        <div class="rounded-xl border p-5 flex items-center justify-between transition-colors"
+             style="background:var(--bg-surface);border-color:var(--border)"
+             onmouseover="this.style.background='var(--bg-hover)'" onmouseout="this.style.background='var(--bg-surface)'">
+            <div class="flex-1">
+                <div class="flex items-center gap-3">
+                    <h3 class="text-base font-semibold" style="color:var(--text-main)">{{ c.name }}</h3>
+                    {% if c.is_active %}
+                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium"
+                          style="background:var(--green-bg);color:var(--green-text);border:1px solid var(--green-border)">Actief</span>
+                    {% else %}
+                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium"
+                          style="background:var(--bg-hover);color:var(--text-muted)">Inactief</span>
+                    {% endif %}
+                </div>
+                <a href="{{ c.base_url }}" target="_blank" class="text-sm underline mt-1 inline-block" style="color:var(--blue-text)">{{ c.base_url }}</a>
+                <div class="flex items-center gap-4 mt-2 text-xs" style="color:var(--text-muted)">
+                    <span>{{ c.tracked_products|length }} producten</span>
+                    <span>Elke {{ c.scrape_interval_hours }}u</span>
+                    {% if c.last_scraped_at %}
+                    <span>Laatst: {{ c.last_scraped_at.strftime('%d-%m-%Y %H:%M') }}</span>
+                    {% else %}
+                    <span>Nog niet gescraped</span>
+                    {% endif %}
+                </div>
+            </div>
+            <div class="flex items-center gap-2 ml-4">
+                <form method="POST" action="/scrape/competitor/{{ c.id }}">
+                    <button type="submit" class="px-3 py-1.5 rounded-lg text-sm font-medium border transition-colors"
+                            style="border-color:var(--border);color:var(--text-main)"
+                            onmouseover="this.style.background='var(--bg-hover)'" onmouseout="this.style.background='transparent'">
+                        Scrape nu
+                    </button>
+                </form>
+                <a href="/competitors/{{ c.id }}/edit" class="px-3 py-1.5 rounded-lg text-sm font-medium border transition-colors"
+                   style="border-color:var(--border);color:var(--text-main)"
+                   onmouseover="this.style.background='var(--bg-hover)'" onmouseout="this.style.background='transparent'">
+                    Bewerken
+                </a>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="rounded-xl border p-12 text-center" style="background:var(--bg-surface);border-color:var(--border)">
+        <p class="text-sm" style="color:var(--text-muted)">Nog geen concurrenten toegevoegd.</p>
+        <a href="/competitors/create" class="inline-block mt-3 px-4 py-2 rounded-lg text-sm font-medium"
+           style="background:var(--accent);color:var(--accent-text)">Eerste concurrent toevoegen</a>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

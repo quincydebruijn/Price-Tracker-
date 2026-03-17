@@ -1,0 +1,99 @@
+{% extends "layouts/app.html" %}
+{% block title %}Producten{% endblock %}
+{% block content %}
+<div class="max-w-6xl">
+    <div class="flex items-center justify-between mb-8">
+        <div>
+            <h1 class="text-2xl font-bold tracking-tight" style="color:var(--text-main)">Gevolgde producten</h1>
+            <p class="text-sm mt-1" style="color:var(--text-muted)">Producten die je bij concurrenten volgt</p>
+        </div>
+        <a href="/products/create" class="px-4 py-2 rounded-lg text-sm font-medium"
+           style="background:var(--accent);color:var(--accent-text)">
+            + Product volgen
+        </a>
+    </div>
+
+    <!-- Filter by competitor -->
+    {% if competitors %}
+    <div class="flex gap-2 mb-6 flex-wrap">
+        <a href="/products" class="px-3 py-1.5 rounded-lg text-sm font-medium border transition-colors {% if not selected_competitor_id %}ring-2 ring-offset-1{% endif %}"
+           style="border-color:var(--border);color:var(--text-main)">Alle</a>
+        {% for c in competitors %}
+        <a href="/products?competitor_id={{ c.id }}"
+           class="px-3 py-1.5 rounded-lg text-sm font-medium border transition-colors {% if selected_competitor_id == c.id %}ring-2 ring-offset-1{% endif %}"
+           style="border-color:var(--border);color:var(--text-main)">{{ c.name }}</a>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if products %}
+    <div class="rounded-xl border overflow-hidden" style="background:var(--bg-surface);border-color:var(--border)">
+        <table class="w-full">
+            <thead>
+                <tr class="border-b" style="border-color:var(--border)">
+                    <th class="text-left text-xs font-medium px-5 py-3" style="color:var(--text-muted)">Mijn artikel</th>
+                    <th class="text-left text-xs font-medium px-5 py-3" style="color:var(--text-muted)">Concurrent</th>
+                    <th class="text-right text-xs font-medium px-5 py-3" style="color:var(--text-muted)">Mijn prijs</th>
+                    <th class="text-right text-xs font-medium px-5 py-3" style="color:var(--text-muted)">Hun prijs</th>
+                    <th class="text-center text-xs font-medium px-5 py-3" style="color:var(--text-muted)">Status</th>
+                    <th class="text-right text-xs font-medium px-5 py-3" style="color:var(--text-muted)">Acties</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in products %}
+                <tr class="border-b transition-colors" style="border-color:var(--border)"
+                    onmouseover="this.style.background='var(--bg-hover)'" onmouseout="this.style.background='transparent'">
+                    <td class="px-5 py-3">
+                        <div class="text-sm font-medium" style="color:var(--text-main)">{{ p.beam_article_name or 'Niet gekoppeld' }}</div>
+                        {% if p.beam_article_number %}
+                        <div class="text-xs" style="color:var(--text-muted)">{{ p.beam_article_number }}</div>
+                        {% endif %}
+                    </td>
+                    <td class="px-5 py-3">
+                        <div class="text-sm" style="color:var(--text-main)">{{ p.competitor.name }}</div>
+                        <a href="{{ p.competitor_url }}" target="_blank" class="text-xs underline" style="color:var(--blue-text)">Link</a>
+                        {% if p.competitor_product_name %}
+                        <div class="text-xs mt-0.5" style="color:var(--text-muted)">{{ p.competitor_product_name[:60] }}</div>
+                        {% endif %}
+                    </td>
+                    <td class="px-5 py-3 text-right text-sm font-medium" style="color:var(--text-main)">
+                        {% if p.beam_selling_price %}&euro; {{ "%.2f"|format(p.beam_selling_price|float) }}{% else %}-{% endif %}
+                    </td>
+                    <td class="px-5 py-3 text-right text-sm font-medium" style="color:var(--text-main)">
+                        {% if p.last_price %}&euro; {{ "%.2f"|format(p.last_price|float) }}{% else %}-{% endif %}
+                    </td>
+                    <td class="px-5 py-3 text-center">
+                        {% if p.last_error %}
+                        <span class="text-xs px-2 py-0.5 rounded-full" style="background:var(--red-bg);color:var(--red-text)">Fout</span>
+                        {% elif p.last_price %}
+                        <span class="text-xs px-2 py-0.5 rounded-full" style="background:var(--green-bg);color:var(--green-text)">OK</span>
+                        {% else %}
+                        <span class="text-xs px-2 py-0.5 rounded-full" style="background:var(--bg-hover);color:var(--text-muted)">Wachtend</span>
+                        {% endif %}
+                    </td>
+                    <td class="px-5 py-3 text-right">
+                        <div class="flex items-center justify-end gap-2">
+                            <form method="POST" action="/scrape/product/{{ p.id }}">
+                                <button type="submit" class="text-xs px-2 py-1 rounded border"
+                                        style="border-color:var(--border);color:var(--text-main)">Scrape</button>
+                            </form>
+                            <form method="POST" action="/products/{{ p.id }}/delete"
+                                  onsubmit="return confirm('Product verwijderen?')">
+                                <button type="submit" class="text-xs px-2 py-1 rounded" style="color:var(--red-text)">X</button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="rounded-xl border p-12 text-center" style="background:var(--bg-surface);border-color:var(--border)">
+        <p class="text-sm" style="color:var(--text-muted)">Nog geen producten om te volgen.</p>
+        <a href="/products/create" class="inline-block mt-3 px-4 py-2 rounded-lg text-sm font-medium"
+           style="background:var(--accent);color:var(--accent-text)">Eerste product volgen</a>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

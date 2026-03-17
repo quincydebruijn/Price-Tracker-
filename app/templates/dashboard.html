@@ -1,0 +1,169 @@
+{% extends "layouts/app.html" %}
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl">
+    <!-- Header -->
+    <div class="flex items-center justify-between mb-8">
+        <div>
+            <h1 class="text-2xl font-bold tracking-tight" style="color:var(--text-main)">Dashboard</h1>
+            <p class="text-sm mt-1" style="color:var(--text-muted)">Overzicht van alle prijsvergelijkingen</p>
+        </div>
+    </div>
+
+    <!-- Stats cards -->
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
+        <div class="rounded-xl p-5 border" style="background:var(--bg-surface);border-color:var(--border)">
+            <p class="text-sm font-medium" style="color:var(--text-muted)">Totaal producten</p>
+            <p class="text-3xl font-bold mt-1" style="color:var(--text-main)">{{ total_products }}</p>
+        </div>
+        <div class="rounded-xl p-5 border" style="background:var(--green-bg);border-color:var(--green-border)">
+            <p class="text-sm font-medium" style="color:var(--green-text)">Jij goedkoper</p>
+            <p class="text-3xl font-bold mt-1" style="color:var(--green-text)">{{ cheaper_count }}</p>
+        </div>
+        <div class="rounded-xl p-5 border" style="background:var(--red-bg);border-color:var(--red-border)">
+            <p class="text-sm font-medium" style="color:var(--red-text)">Concurrent goedkoper</p>
+            <p class="text-3xl font-bold mt-1" style="color:var(--red-text)">{{ more_expensive_count }}</p>
+        </div>
+        <div class="rounded-xl p-5 border" style="background:var(--blue-bg);border-color:var(--blue-border)">
+            <p class="text-sm font-medium" style="color:var(--blue-text)">Ongelezen alerts</p>
+            <p class="text-3xl font-bold mt-1" style="color:var(--blue-text)">{{ unread_alerts }}</p>
+        </div>
+    </div>
+
+    <!-- Products table -->
+    <div class="rounded-xl border overflow-hidden" style="background:var(--bg-surface);border-color:var(--border)">
+        <div class="px-5 py-4 border-b flex items-center justify-between" style="border-color:var(--border)">
+            <h2 class="text-base font-semibold" style="color:var(--text-main)">Prijsvergelijking</h2>
+            <div class="flex gap-2">
+                <a href="/products/create"
+                   class="px-3 py-1.5 rounded-lg text-sm font-medium"
+                   style="background:var(--accent);color:var(--accent-text)">
+                    + Product toevoegen
+                </a>
+            </div>
+        </div>
+
+        {% if products %}
+        <table class="w-full">
+            <thead>
+                <tr class="border-b" style="border-color:var(--border)">
+                    <th class="text-left text-xs font-medium px-5 py-3" style="color:var(--text-muted)">Artikel</th>
+                    <th class="text-left text-xs font-medium px-5 py-3" style="color:var(--text-muted)">Concurrent</th>
+                    <th class="text-right text-xs font-medium px-5 py-3" style="color:var(--text-muted)">Mijn prijs</th>
+                    <th class="text-right text-xs font-medium px-5 py-3" style="color:var(--text-muted)">Hun prijs</th>
+                    <th class="text-right text-xs font-medium px-5 py-3" style="color:var(--text-muted)">Verschil</th>
+                    <th class="text-center text-xs font-medium px-5 py-3" style="color:var(--text-muted)">Status</th>
+                    <th class="text-right text-xs font-medium px-5 py-3" style="color:var(--text-muted)">Laatst gescraped</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for product in products %}
+                <tr class="border-b transition-colors" style="border-color:var(--border)"
+                    onmouseover="this.style.background='var(--bg-hover)'" onmouseout="this.style.background='transparent'">
+                    <td class="px-5 py-3">
+                        <div class="text-sm font-medium" style="color:var(--text-main)">
+                            {{ product.beam_article_name or 'Niet gekoppeld' }}
+                        </div>
+                        {% if product.beam_article_number %}
+                        <div class="text-xs" style="color:var(--text-muted)">{{ product.beam_article_number }}</div>
+                        {% endif %}
+                    </td>
+                    <td class="px-5 py-3">
+                        <div class="text-sm" style="color:var(--text-main)">{{ product.competitor.name }}</div>
+                        <a href="{{ product.competitor_url }}" target="_blank" class="text-xs underline" style="color:var(--blue-text)">
+                            Bekijk pagina
+                        </a>
+                    </td>
+                    <td class="px-5 py-3 text-right">
+                        {% if product.beam_selling_price %}
+                        <span class="text-sm font-medium" style="color:var(--text-main)">
+                            &euro; {{ "%.2f"|format(product.beam_selling_price|float) }}
+                        </span>
+                        {% else %}
+                        <span class="text-sm" style="color:var(--text-muted)">-</span>
+                        {% endif %}
+                    </td>
+                    <td class="px-5 py-3 text-right">
+                        {% if product.last_price %}
+                        <span class="text-sm font-medium" style="color:var(--text-main)">
+                            &euro; {{ "%.2f"|format(product.last_price|float) }}
+                        </span>
+                        {% else %}
+                        <span class="text-sm" style="color:var(--text-muted)">Nog niet gescraped</span>
+                        {% endif %}
+                    </td>
+                    <td class="px-5 py-3 text-right">
+                        {% if product.last_price and product.beam_selling_price %}
+                            {% set diff = product.beam_selling_price|float - product.last_price|float %}
+                            {% if diff > 0 %}
+                            <span class="text-sm font-medium" style="color:var(--green-text)">
+                                +&euro; {{ "%.2f"|format(diff) }}
+                            </span>
+                            {% elif diff < 0 %}
+                            <span class="text-sm font-medium" style="color:var(--red-text)">
+                                -&euro; {{ "%.2f"|format(diff|abs) }}
+                            </span>
+                            {% else %}
+                            <span class="text-sm" style="color:var(--yellow-text)">Gelijk</span>
+                            {% endif %}
+                        {% else %}
+                        <span class="text-sm" style="color:var(--text-muted)">-</span>
+                        {% endif %}
+                    </td>
+                    <td class="px-5 py-3 text-center">
+                        {% if product.last_price and product.beam_selling_price %}
+                            {% set diff = product.beam_selling_price|float - product.last_price|float %}
+                            {% if diff > 0 %}
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium"
+                                  style="background:var(--green-bg);color:var(--green-text);border:1px solid var(--green-border)">
+                                Jij goedkoper
+                            </span>
+                            {% elif diff < 0 %}
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium"
+                                  style="background:var(--red-bg);color:var(--red-text);border:1px solid var(--red-border)">
+                                Zij goedkoper
+                            </span>
+                            {% else %}
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium"
+                                  style="background:var(--yellow-bg);color:var(--yellow-text);border:1px solid var(--yellow-border)">
+                                Gelijk
+                            </span>
+                            {% endif %}
+                        {% elif product.consecutive_errors and product.consecutive_errors > 2 %}
+                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium"
+                              style="background:var(--red-bg);color:var(--red-text);border:1px solid var(--red-border)">
+                            Fout
+                        </span>
+                        {% else %}
+                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium"
+                              style="background:var(--bg-hover);color:var(--text-muted)">
+                            Wachtend
+                        </span>
+                        {% endif %}
+                    </td>
+                    <td class="px-5 py-3 text-right">
+                        {% if product.last_scraped_at %}
+                        <span class="text-xs" style="color:var(--text-muted)">
+                            {{ product.last_scraped_at.strftime('%d-%m %H:%M') }}
+                        </span>
+                        {% else %}
+                        <span class="text-xs" style="color:var(--text-muted)">Nooit</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <div class="px-5 py-12 text-center">
+            <p class="text-sm" style="color:var(--text-muted)">Nog geen producten om te tracken.</p>
+            <a href="/products/create" class="inline-block mt-3 px-4 py-2 rounded-lg text-sm font-medium"
+               style="background:var(--accent);color:var(--accent-text)">
+                Eerste product toevoegen
+            </a>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

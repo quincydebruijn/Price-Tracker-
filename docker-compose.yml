@@ -1,0 +1,49 @@
+services:
+  tracker_app:
+    container_name: quincy_tracker_app
+    build: .
+    ports:
+      - "8002:8000"
+    volumes:
+      - .:/app
+    environment:
+      - DATABASE_URL=postgresql://tracker_user:tracker_password@tracker_postgres:5432/tracker_db
+      - BEAM_API_URL=${BEAM_API_URL:-https://100.68.192.61/api/price-tracker}
+      - BEAM_API_KEY=${BEAM_API_KEY:-change-me-to-a-secure-key}
+      - APP_ENV=${APP_ENV:-production}
+      - SECRET_KEY=${SECRET_KEY:-change-me-to-a-random-string}
+    depends_on:
+      tracker_postgres:
+        condition: service_healthy
+    networks:
+      - tracker_network
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+
+  tracker_postgres:
+    container_name: quincy_tracker_postgres
+    image: postgres:18
+    ports:
+      - "127.0.0.1:5434:5432"
+    environment:
+      POSTGRES_DB: tracker_db
+      POSTGRES_USER: tracker_user
+      POSTGRES_PASSWORD: tracker_password
+    volumes:
+      - tracker_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tracker_user -d tracker_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - tracker_network
+    restart: unless-stopped
+
+networks:
+  tracker_network:
+    driver: bridge
+
+volumes:
+  tracker_postgres_data:

@@ -1,0 +1,97 @@
+{% extends "layouts/app.html" %}
+{% block title %}Concurrent toevoegen{% endblock %}
+{% block content %}
+<div class="max-w-2xl">
+    <div class="mb-8">
+        <a href="/competitors" class="text-sm" style="color:var(--text-muted)">&larr; Terug naar concurrenten</a>
+        <h1 class="text-2xl font-bold tracking-tight mt-2" style="color:var(--text-main)">Concurrent toevoegen</h1>
+    </div>
+
+    <form method="POST" action="/competitors" class="rounded-xl border p-6 space-y-5"
+          style="background:var(--bg-surface);border-color:var(--border)">
+
+        <div>
+            <label class="block text-sm font-medium mb-1.5" style="color:var(--text-main)">Naam *</label>
+            <input type="text" name="name" required placeholder="bijv. LEDshop.nl"
+                   class="w-full px-3 py-2 rounded-lg border text-sm outline-none"
+                   style="background:var(--bg-base);border-color:var(--border);color:var(--text-main)">
+        </div>
+
+        <div>
+            <label class="block text-sm font-medium mb-1.5" style="color:var(--text-main)">Website URL *</label>
+            <input type="text" name="base_url" required placeholder="https://ledshop.nl"
+                   class="w-full px-3 py-2 rounded-lg border text-sm outline-none"
+                   style="background:var(--bg-base);border-color:var(--border);color:var(--text-main)">
+        </div>
+
+        <div class="grid grid-cols-2 gap-4">
+            <div>
+                <label class="block text-sm font-medium mb-1.5" style="color:var(--text-main)">Scrape interval (uren)</label>
+                <input type="number" name="scrape_interval_hours" value="24" min="1"
+                       class="w-full px-3 py-2 rounded-lg border text-sm outline-none"
+                       style="background:var(--bg-base);border-color:var(--border);color:var(--text-main)">
+            </div>
+            <div>
+                <label class="block text-sm font-medium mb-1.5" style="color:var(--text-main)">Vertraging (ms)</label>
+                <input type="number" name="request_delay_ms" value="3000" min="3000"
+                       class="w-full px-3 py-2 rounded-lg border text-sm outline-none"
+                       style="background:var(--bg-base);border-color:var(--border);color:var(--text-main)">
+                <p class="text-xs mt-1" style="color:var(--text-muted)">Minimaal 3000ms tussen requests</p>
+            </div>
+        </div>
+
+        <div>
+            <label class="block text-sm font-medium mb-1.5" style="color:var(--text-main)">Notities</label>
+            <textarea name="notes" rows="2"
+                      class="w-full px-3 py-2 rounded-lg border text-sm outline-none resize-none"
+                      style="background:var(--bg-base);border-color:var(--border);color:var(--text-main)"
+                      placeholder="Optionele notities..."></textarea>
+        </div>
+
+        <!-- Advanced: scraper config -->
+        <details class="border rounded-lg p-4" style="border-color:var(--border)">
+            <summary class="text-sm font-medium cursor-pointer" style="color:var(--text-main)">Geavanceerde instellingen</summary>
+            <div class="mt-4 space-y-4">
+                <div class="flex items-center gap-2">
+                    <input type="checkbox" name="needs_javascript" id="needs_js" value="true">
+                    <label for="needs_js" class="text-sm" style="color:var(--text-main)">Website heeft JavaScript nodig (langzamer maar betrouwbaarder)</label>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-1.5" style="color:var(--text-main)">Prijs CSS selector</label>
+                    <input type="text" name="price_selector" placeholder="bijv. .product-price, span.price"
+                           class="w-full px-3 py-2 rounded-lg border text-sm outline-none font-mono"
+                           style="background:var(--bg-base);border-color:var(--border);color:var(--text-main)">
+                    <p class="text-xs mt-1" style="color:var(--text-muted)">Laat leeg voor automatische detectie</p>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-1.5" style="color:var(--text-main)">Productnaam CSS selector</label>
+                    <input type="text" name="name_selector" placeholder="bijv. h1.product-title"
+                           class="w-full px-3 py-2 rounded-lg border text-sm outline-none font-mono"
+                           style="background:var(--bg-base);border-color:var(--border);color:var(--text-main)">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-1.5" style="color:var(--text-main)">Voorraad CSS selector</label>
+                    <input type="text" name="stock_selector" placeholder="bijv. .stock-status"
+                           class="w-full px-3 py-2 rounded-lg border text-sm outline-none font-mono"
+                           style="background:var(--bg-base);border-color:var(--border);color:var(--text-main)">
+                </div>
+            </div>
+        </details>
+
+        <p class="text-xs p-3 rounded-lg" style="background:var(--yellow-bg);color:var(--yellow-text);border:1px solid var(--yellow-border)">
+            Let op: Controleer of scraping is toegestaan volgens de voorwaarden van deze website.
+        </p>
+
+        <div class="flex gap-3">
+            <button type="submit" class="px-4 py-2 rounded-lg text-sm font-medium"
+                    style="background:var(--accent);color:var(--accent-text)">
+                Opslaan
+            </button>
+            <a href="/competitors" class="px-4 py-2 rounded-lg text-sm font-medium border"
+               style="border-color:var(--border);color:var(--text-main)">
+                Annuleren
+            </a>
+        </div>
+    </form>
+</div>
+{% endblock %}
