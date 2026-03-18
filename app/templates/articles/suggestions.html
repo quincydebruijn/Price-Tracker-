@@ -75,50 +75,83 @@
 
     <!-- Zoek formulier -->
     <div class="rounded-xl border p-5 mb-6" style="background:var(--bg-surface);border-color:var(--border)">
-        <form method="POST" action="/articles/{{ article.beam_id }}/suggestions/search"
-              @submit="searching = true">
-            <div class="flex items-end gap-4">
-                <div class="flex-1">
-                    <label class="text-xs font-medium block mb-1.5" style="color:var(--text-muted)">Zoek bij concurrenten</label>
-                    <div class="flex flex-wrap gap-2">
-                        {% for c in competitors %}
-                        <div class="flex items-center rounded-lg border text-sm transition-colors"
-                             style="border-color:var(--border);color:var(--text-main)">
-                            <label class="flex items-center gap-1.5 px-3 py-1.5 cursor-pointer"
-                                   onmouseover="this.parentElement.style.background='var(--bg-hover)'" onmouseout="this.parentElement.style.background='transparent'">
-                                <input type="checkbox" name="comp_{{ c.id }}" value="{{ c.id }}"
-                                       checked class="rounded" style="accent-color:var(--accent)">
-                                {{ c.name }}
-                            </label>
-                            <a href="{{ c.base_url }}" target="_blank"
-                               class="px-2 py-1.5 border-l flex items-center"
-                               style="border-color:var(--border);color:var(--text-muted)"
-                               onmouseover="this.style.color='var(--blue-text)'" onmouseout="this.style.color='var(--text-muted)'"
-                               title="Open {{ c.name }} in nieuw tabblad">
-                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/>
-                                </svg>
-                            </a>
-                        </div>
-                        {% endfor %}
+        <div class="flex items-end gap-4">
+            <div class="flex-1">
+                <label class="text-xs font-medium block mb-1.5" style="color:var(--text-muted)">Zoek bij concurrenten</label>
+                <div class="flex flex-wrap gap-2">
+                    {% set domain_query = google_query | urlencode %}
+                    {% for c in competitors %}
+                    {% set site_domain = c.base_url | replace("https://", "") | replace("http://", "") | replace("www.", "") %}
+                    <div class="flex items-center rounded-lg border text-sm transition-colors"
+                         style="border-color:var(--border);color:var(--text-main)">
+                        <label class="flex items-center gap-1.5 px-3 py-1.5 cursor-pointer"
+                               onmouseover="this.parentElement.style.background='var(--bg-hover)'" onmouseout="this.parentElement.style.background='transparent'">
+                            <input type="checkbox" class="comp-check rounded" value="{{ c.id }}"
+                                   checked style="accent-color:var(--accent)">
+                            {{ c.name }}
+                        </label>
+                        <a href="https://www.google.com/search?q=site%3A{{ site_domain }}+{{ domain_query }}" target="_blank"
+                           class="px-2 py-1.5 border-l flex items-center gap-1"
+                           style="border-color:var(--border);color:var(--text-muted)"
+                           onmouseover="this.style.color='var(--blue-text)'" onmouseout="this.style.color='var(--text-muted)'"
+                           title="Google: {{ google_query }} op {{ c.name }}">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                            </svg>
+                        </a>
                     </div>
+                    {% endfor %}
+                    <a href="https://www.google.com/search?q={{ domain_query }}+kopen" target="_blank"
+                       class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-sm transition-colors"
+                       style="border-color:var(--border);color:var(--blue-text)"
+                       onmouseover="this.style.background='var(--bg-hover)'" onmouseout="this.style.background='transparent'"
+                       title="Zoek op Google naar nieuwe concurrenten">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                        </svg>
+                        Google
+                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/>
+                        </svg>
+                    </a>
                 </div>
-                <button type="submit" :disabled="searching"
-                        class="px-5 py-2.5 rounded-lg text-sm font-medium whitespace-nowrap transition-all"
+            </div>
+            <div class="flex gap-2 flex-shrink-0">
+                <button @click="startSearch()" :disabled="searching"
+                        class="px-4 py-2.5 rounded-lg text-sm font-medium whitespace-nowrap transition-all"
                         style="background:var(--accent);color:var(--accent-text)">
-                    <span x-show="!searching">Zoek suggesties</span>
+                    <span x-show="!searching">Zoek bij concurrenten</span>
                     <span x-show="searching" class="flex items-center gap-2">
                         <svg class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
                             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                             <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
                         </svg>
-                        Bezig met zoeken...
+                        Bezig...
                     </span>
                 </button>
+                <button @click="startGoogleSearch()" :disabled="searching"
+                        class="px-4 py-2.5 rounded-lg text-sm font-medium whitespace-nowrap transition-all flex items-center gap-2"
+                        style="background:var(--purple-bg);color:var(--purple-text);border:1px solid var(--purple-border)">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                    </svg>
+                    AI Google Search
+                </button>
             </div>
-            <!-- Hidden field met geselecteerde competitor IDs -->
-            <input type="hidden" name="competitor_ids" x-ref="compIds">
-        </form>
+        </div>
+
+        <!-- Live voortgang -->
+        <div x-show="searching" x-cloak class="mt-4">
+            <div class="flex items-center justify-between mb-2">
+                <span class="text-sm font-medium" style="color:var(--text-main)" x-text="progressName"></span>
+                <span class="text-xs" style="color:var(--text-muted)" x-text="progressStep + ' / ' + progressTotal"></span>
+            </div>
+            <div class="w-full rounded-full h-2" style="background:var(--bg-hover)">
+                <div class="h-2 rounded-full transition-all duration-500" style="background:var(--accent)"
+                     :style="'width:' + progressPct + '%'"></div>
+            </div>
+            <div class="text-xs mt-1.5" style="color:var(--text-muted)" x-text="progressDetail"></div>
+        </div>
     </div>
 
     <!-- Stats -->
@@ -300,6 +333,62 @@
 function suggestionsApp() {
     return {
         searching: false,
+        saving: false,
+        selectedCount: 0,
+        progressStep: 0,
+        progressTotal: 0,
+        progressPct: 0,
+        progressName: '',
+        progressDetail: '',
+
+        updateSelectedCount() {
+            this.selectedCount = document.querySelectorAll('.suggestion-check:checked').length;
+        },
+
+        toggleAll(checked) {
+            document.querySelectorAll('.suggestion-check').forEach(cb => { cb.checked = checked; });
+            this.updateSelectedCount();
+        },
+
+        async saveSelected() {
+            const checked = document.querySelectorAll('.suggestion-check:checked');
+            if (checked.length === 0) return;
+            this.saving = true;
+
+            const ids = Array.from(checked).map(cb => parseInt(cb.value));
+            try {
+                const resp = await fetch('/api/suggestions/bulk-accept', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ ids }),
+                });
+                const data = await resp.json();
+                if (data.ok) {
+                    // Markeer alle geaccepteerde rijen
+                    ids.forEach(id => {
+                        const row = document.getElementById('suggestion-' + id);
+                        if (row) {
+                            row.style.background = 'var(--green-bg)';
+                            row.dataset.status = 'accepted';
+                            const cb = row.querySelector('.suggestion-check');
+                            if (cb) cb.closest('label').remove();
+                            const actions = row.querySelector('.actions-container');
+                            if (actions) {
+                                const label = document.createElement('span');
+                                label.className = 'text-xs font-medium px-3 py-1.5 rounded-full';
+                                label.style.cssText = 'background:var(--green-bg);color:var(--green-text);border:1px solid var(--green-border)';
+                                label.textContent = 'Gekoppeld';
+                                actions.replaceWith(label);
+                            }
+                        }
+                    });
+                    this.selectedCount = 0;
+                }
+            } catch (e) {
+                console.error(e);
+            }
+            this.saving = false;
+        },
 
         async accept(id) {
             const row = document.getElementById('suggestion-' + id);
@@ -310,7 +399,8 @@ function suggestionsApp() {
                 if (data.ok) {
                     row.style.background = 'var(--green-bg)';
                     row.dataset.status = 'accepted';
-                    // Vervang knoppen door "Gekoppeld" label
+                    const cb = row.querySelector('.suggestion-check');
+                    if (cb) cb.closest('label').remove();
                     const actions = row.querySelector('.actions-container');
                     if (actions) {
                         const label = document.createElement('span');
@@ -319,6 +409,7 @@ function suggestionsApp() {
                         label.textContent = 'Gekoppeld';
                         actions.replaceWith(label);
                     }
+                    this.updateSelectedCount();
                 }
             } catch (e) {
                 console.error(e);
@@ -337,22 +428,61 @@ function suggestionsApp() {
                     row.style.maxHeight = '0';
                     row.style.overflow = 'hidden';
                     row.style.padding = '0';
-                    setTimeout(() => row.remove(), 350);
+                    setTimeout(() => { row.remove(); this.updateSelectedCount(); }, 350);
                 }
             } catch (e) {
                 console.error(e);
             }
         },
 
+        _runStream(url) {
+            this.searching = true;
+            this.progressStep = 0;
+            this.progressTotal = 0;
+            this.progressPct = 0;
+            this.progressName = 'Starten...';
+            this.progressDetail = '';
+
+            const source = new EventSource(url);
+
+            source.onmessage = (event) => {
+                const data = JSON.parse(event.data);
+                if (data.done) {
+                    source.close();
+                    this.progressPct = 100;
+                    this.progressName = 'Klaar!';
+                    this.progressDetail = data.count + ' suggesties gevonden';
+                    setTimeout(() => { window.location.reload(); }, 800);
+                } else {
+                    this.progressStep = data.step;
+                    this.progressTotal = data.total;
+                    this.progressPct = Math.round((data.step / data.total) * 100);
+                    this.progressName = data.name;
+                    this.progressDetail = data.detail;
+                }
+            };
+
+            source.onerror = () => {
+                source.close();
+                this.searching = false;
+                this.progressName = 'Fout bij zoeken';
+                setTimeout(() => { window.location.reload(); }, 1500);
+            };
+        },
+
+        startSearch() {
+            if (this.searching) return;
+            const checked = document.querySelectorAll('.comp-check:checked');
+            const ids = Array.from(checked).map(cb => cb.value).join(',');
+            this._runStream('/api/articles/{{ article.beam_id }}/suggestions/stream?competitor_ids=' + encodeURIComponent(ids));
+        },
+
+        startGoogleSearch() {
+            if (this.searching) return;
+            this._runStream('/api/articles/{{ article.beam_id }}/suggestions/google-stream');
+        },
+
         init() {
-            const form = this.$el.querySelector('form');
-            if (form) {
-                form.addEventListener('submit', () => {
-                    const checked = form.querySelectorAll('input[type="checkbox"]:checked');
-                    const ids = Array.from(checked).map(cb => cb.value).join(',');
-                    this.$refs.compIds.value = ids;
-                });
-            }
         }
     }
 }

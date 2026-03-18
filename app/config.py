@@ -8,6 +8,7 @@ class Settings(BaseSettings):
     app_env: str = "production"
     secret_key: str = "change-me"
     app_name: str = "PriceTracker"
+    gemini_api_key: str = ""
 
     class Config:
         env_file = ".env"

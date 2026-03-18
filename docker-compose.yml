@@ -12,6 +12,7 @@ services:
       - BEAM_API_KEY=${BEAM_API_KEY:-change-me-to-a-secure-key}
       - APP_ENV=${APP_ENV:-production}
       - SECRET_KEY=${SECRET_KEY:-change-me-to-a-random-string}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
     depends_on:
       tracker_postgres:
         condition: service_healthy

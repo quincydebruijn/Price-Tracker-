@@ -18,7 +18,7 @@ from app.models import (
 )
 from app.services.scraper_service import ScraperService
 from app.services.beam_sync_service import BeamSyncService
-from app.services.suggestion_service import SuggestionService, parse_specs
+from app.services.suggestion_service import SuggestionService, parse_specs, build_search_terms, build_google_query
 
 app = FastAPI(title="PriceTracker", version="1.0.0")
 
@@ -382,7 +382,10 @@ async def suggestions_page(beam_id: int, request: Request, db: Session = Depends
     if not article:
         raise HTTPException(status_code=404)
 
-    specs = parse_specs(article.article_name)
+    specs = parse_specs(article.article_name, beam_category=article.category_1)
+    search_terms = build_search_terms(article.article_name, specs)
+    search_query = search_terms[0] if search_terms else article.article_name
+    google_query = build_google_query(article.article_name, specs)
     competitors = db.query(Competitor).filter_by(is_active=True).order_by(Competitor.name).all()
 
     service = SuggestionService(db)
@@ -396,6 +399,8 @@ async def suggestions_page(beam_id: int, request: Request, db: Session = Depends
         "request": request,
         "article": article,
         "specs": specs,
+        "search_query": search_query,
+        "google_query": google_query,
         "competitors": competitors,
         "suggestions": suggestions,
         "accepted_count": accepted,
@@ -414,6 +419,82 @@ async def suggestions_search(
     service = SuggestionService(db)
     await service.find_suggestions(beam_id, competitor_ids=ids)
     return RedirectResponse(url=f"/articles/{beam_id}/suggestions", status_code=303)
+
+
+@app.get("/api/articles/{beam_id}/suggestions/stream")
+async def suggestions_search_stream(
+    beam_id: int,
+    competitor_ids: str = "",
+    db: Session = Depends(get_db),
+):
+    """SSE endpoint voor live voortgang van suggesties zoeken."""
+    from starlette.responses import StreamingResponse
+    import asyncio, json
+
+    ids = [int(x) for x in competitor_ids.split(",") if x.strip().isdigit()] if competitor_ids else None
+
+    async def event_stream():
+        progress_queue = asyncio.Queue()
+
+        async def on_progress(step, total, name, detail):
+            await progress_queue.put({"step": step, "total": total, "name": name, "detail": detail})
+
+        async def run_search():
+            try:
+                service = SuggestionService(db)
+                results = await service.find_suggestions(beam_id, competitor_ids=ids, on_progress=on_progress)
+                await progress_queue.put({"done": True, "count": len(results)})
+            except Exception as e:
+                await progress_queue.put({"done": True, "error": str(e), "count": 0})
+
+        task = asyncio.create_task(run_search())
+
+        while True:
+            msg = await progress_queue.get()
+            yield "data: " + json.dumps(msg) + "\n\n"
+            if msg.get("done"):
+                break
+
+        await task
+
+    return StreamingResponse(event_stream(), media_type="text/event-stream")
+
+
+@app.get("/api/articles/{beam_id}/suggestions/google-stream")
+async def suggestions_google_stream(
+    beam_id: int,
+    db: Session = Depends(get_db),
+):
+    """SSE endpoint voor Google AI search."""
+    from starlette.responses import StreamingResponse
+    from app.services.google_search_service import GoogleSearchService
+    import asyncio, json
+
+    async def event_stream():
+        progress_queue = asyncio.Queue()
+
+        async def on_progress(step, total, name, detail):
+            await progress_queue.put({"step": step, "total": total, "name": name, "detail": detail})
+
+        async def run_search():
+            try:
+                service = GoogleSearchService(db)
+                results = await service.search_and_suggest(beam_id, on_progress=on_progress)
+                await progress_queue.put({"done": True, "count": len(results)})
+            except Exception as e:
+                await progress_queue.put({"done": True, "error": str(e), "count": 0})
+
+        task = asyncio.create_task(run_search())
+
+        while True:
+            msg = await progress_queue.get()
+            yield "data: " + json.dumps(msg) + "\n\n"
+            if msg.get("done"):
+                break
+
+        await task
+
+    return StreamingResponse(event_stream(), media_type="text/event-stream")
 
 
 @app.post("/suggestions/{suggestion_id}/accept")
