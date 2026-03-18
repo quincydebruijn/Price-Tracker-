@@ -64,9 +64,40 @@ async def dashboard(request: Request, filter: str = "", db: Session = Depends(ge
     else:
         products = all_products
 
+    # Groepeer per artikel (zelfde logica als productenlijst)
+    grouped = {}
+    for p in products:
+        key = p.beam_article_id or p.id
+        if key not in grouped:
+            grouped[key] = {
+                "beam_article_id": p.beam_article_id,
+                "beam_article_name": p.beam_article_name or "Niet gekoppeld",
+                "beam_article_number": p.beam_article_number,
+                "beam_selling_price": p.beam_selling_price,
+                "category": p.category,
+                "products": [],
+                "has_error": False,
+                "all_ok": True,
+                "cheaper_count": 0,
+                "expensive_count": 0,
+            }
+        grouped[key]["products"].append(p)
+        if p.last_error or (p.consecutive_errors and p.consecutive_errors > 0):
+            grouped[key]["has_error"] = True
+            grouped[key]["all_ok"] = False
+        if not p.last_price:
+            grouped[key]["all_ok"] = False
+        if p.last_price and p.beam_selling_price:
+            if p.beam_selling_price < p.last_price:
+                grouped[key]["cheaper_count"] += 1
+            elif p.beam_selling_price > p.last_price:
+                grouped[key]["expensive_count"] += 1
+
+    articles = list(grouped.values())
+
     return templates.TemplateResponse("dashboard.html", {
         "request": request,
-        "products": products,
+        "articles": articles,
         "unread_alerts": unread_alerts,
         "total_products": total_products,
         "cheaper_count": cheaper_count,
