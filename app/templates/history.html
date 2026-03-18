@@ -1,0 +1,140 @@
+{% extends "layouts/app.html" %}
+{% block title %}Prijsgeschiedenis{% endblock %}
+{% block content %}
+<div class="max-w-4xl">
+    <div class="mb-6">
+        <a href="/articles/{{ product.beam_article_id }}" class="text-sm" style="color:var(--text-muted)">&larr; Terug naar artikel</a>
+        <h1 class="text-xl font-bold tracking-tight mt-2" style="color:var(--text-main)">Prijsgeschiedenis</h1>
+        <p class="text-sm mt-1" style="color:var(--text-muted)">
+            {{ product.beam_article_name or 'Onbekend' }} vs {{ product.competitor.name }}
+        </p>
+    </div>
+
+    <!-- Current prices -->
+    <div class="grid grid-cols-3 gap-4 mb-6">
+        <div class="rounded-xl border p-4" style="background:var(--bg-surface);border-color:var(--border)">
+            <p class="text-xs" style="color:var(--text-muted)">Mijn prijs</p>
+            <p class="text-xl font-bold mt-1" style="color:var(--text-main)">
+                {% if product.beam_selling_price %}&euro; {{ "%.2f"|format(product.beam_selling_price|float) }}{% else %}-{% endif %}
+            </p>
+        </div>
+        <div class="rounded-xl border p-4" style="background:var(--bg-surface);border-color:var(--border)">
+            <p class="text-xs" style="color:var(--text-muted)">Hun prijs (nu)</p>
+            <p class="text-xl font-bold mt-1" style="color:var(--text-main)">
+                {% if product.last_price %}&euro; {{ "%.2f"|format(product.last_price|float) }}{% else %}-{% endif %}
+            </p>
+        </div>
+        <div class="rounded-xl border p-4" style="background:var(--bg-surface);border-color:var(--border)">
+            <p class="text-xs" style="color:var(--text-muted)">Datapunten</p>
+            <p class="text-xl font-bold mt-1" style="color:var(--text-main)">{{ history|length }}</p>
+        </div>
+    </div>
+
+    <!-- Chart -->
+    <div class="rounded-xl border p-5 mb-6" style="background:var(--bg-surface);border-color:var(--border)">
+        {% if history|length > 1 %}
+        <canvas id="priceChart" height="300"></canvas>
+        {% else %}
+        <div class="text-center py-12">
+            <p class="text-sm" style="color:var(--text-muted)">Nog niet genoeg data voor een grafiek. Scrape meerdere keren om een trend te zien.</p>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- History table -->
+    <div class="rounded-xl border overflow-hidden" style="background:var(--bg-surface);border-color:var(--border)">
+        <div class="px-5 py-3 border-b" style="border-color:var(--border)">
+            <h2 class="text-sm font-semibold" style="color:var(--text-main)">Alle datapunten</h2>
+        </div>
+        {% if history %}
+        <table class="w-full">
+            <thead>
+                <tr class="border-b" style="border-color:var(--border)">
+                    <th class="text-left text-xs font-medium px-5 py-2" style="color:var(--text-muted)">Datum</th>
+                    <th class="text-right text-xs font-medium px-5 py-2" style="color:var(--text-muted)">Prijs</th>
+                    <th class="text-center text-xs font-medium px-5 py-2" style="color:var(--text-muted)">Voorraad</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for h in history|reverse %}
+                <tr class="border-b" style="border-color:var(--border)">
+                    <td class="px-5 py-2 text-sm" style="color:var(--text-main)">{{ h.scraped_at.strftime('%d-%m-%Y %H:%M') }}</td>
+                    <td class="px-5 py-2 text-sm text-right font-medium" style="color:var(--text-main)">&euro; {{ "%.2f"|format(h.price|float) }}</td>
+                    <td class="px-5 py-2 text-center">
+                        {% if h.stock_status == 'in_stock' %}
+                        <span class="text-xs px-2 py-0.5 rounded-full" style="background:var(--green-bg);color:var(--green-text)">Op voorraad</span>
+                        {% elif h.stock_status == 'out_of_stock' %}
+                        <span class="text-xs px-2 py-0.5 rounded-full" style="background:var(--red-bg);color:var(--red-text)">Uitverkocht</span>
+                        {% else %}
+                        <span class="text-xs" style="color:var(--text-muted)">-</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <div class="px-5 py-8 text-center">
+            <p class="text-sm" style="color:var(--text-muted)">Nog geen prijsgeschiedenis.</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+{% if history|length > 1 %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script>
+const ctx = document.getElementById('priceChart').getContext('2d');
+const isDark = document.documentElement.classList.contains('dark');
+
+new Chart(ctx, {
+    type: 'line',
+    data: {
+        labels: [{% for h in history %}"{{ h.scraped_at.strftime('%d-%m %H:%M') }}"{% if not loop.last %},{% endif %}{% endfor %}],
+        datasets: [
+            {
+                label: 'Concurrent prijs',
+                data: [{% for h in history %}{{ h.price }}{% if not loop.last %},{% endif %}{% endfor %}],
+                borderColor: '#ef4444',
+                backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                fill: true,
+                tension: 0.3,
+                pointRadius: 4,
+            },
+            {% if product.beam_selling_price %}
+            {
+                label: 'Mijn prijs',
+                data: [{% for h in history %}{{ product.beam_selling_price }}{% if not loop.last %},{% endif %}{% endfor %}],
+                borderColor: '#10b981',
+                borderDash: [5, 5],
+                pointRadius: 0,
+                fill: false,
+            }
+            {% endif %}
+        ]
+    },
+    options: {
+        responsive: true,
+        plugins: {
+            legend: {
+                labels: { color: isDark ? '#a1a1aa' : '#71717a' }
+            }
+        },
+        scales: {
+            x: {
+                ticks: { color: isDark ? '#a1a1aa' : '#71717a' },
+                grid: { color: isDark ? '#27272a' : '#e4e4e7' }
+            },
+            y: {
+                ticks: {
+                    color: isDark ? '#a1a1aa' : '#71717a',
+                    callback: function(v) { return '\u20ac ' + v.toFixed(2); }
+                },
+                grid: { color: isDark ? '#27272a' : '#e4e4e7' }
+            }
+        }
+    }
+});
+</script>
+{% endif %}
+{% endblock %}

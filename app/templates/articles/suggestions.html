@@ -1,0 +1,360 @@
+{% extends "layouts/app.html" %}
+{% block title %}Suggesties - {{ article.article_name }}{% endblock %}
+{% block content %}
+<div class="max-w-5xl" x-data="suggestionsApp()">
+    <div class="mb-6">
+        <a href="/articles/{{ article.beam_id }}" class="text-sm" style="color:var(--text-muted)">&larr; Terug naar artikel</a>
+    </div>
+
+    <!-- Artikel info + specs -->
+    <div class="rounded-xl border p-6 mb-6" style="background:var(--bg-surface);border-color:var(--border)">
+        <div class="flex items-start justify-between">
+            <div>
+                <h1 class="text-xl font-bold tracking-tight" style="color:var(--text-main)">{{ article.article_name }}</h1>
+                <div class="flex items-center gap-3 mt-2 text-sm" style="color:var(--text-muted)">
+                    {% if article.article_number %}
+                    <span class="font-mono">{{ article.article_number }}</span>
+                    {% endif %}
+                    {% if article.category_1 %}
+                    <span class="px-2 py-0.5 rounded-full text-xs" style="background:var(--purple-bg);color:var(--purple-text);border:1px solid var(--purple-border)">{{ article.category_1 }}</span>
+                    {% endif %}
+                </div>
+            </div>
+            <div class="text-right">
+                {% if article.selling_price %}
+                <div class="text-2xl font-bold" style="color:var(--text-main)">&euro; {{ "%.2f"|format(article.selling_price|float) }}</div>
+                <div class="text-xs" style="color:var(--text-muted)">Verkoopprijs</div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Herkende specs -->
+        {% if specs %}
+        <div class="mt-4 pt-4 border-t" style="border-color:var(--border)">
+            <div class="text-xs font-medium mb-2" style="color:var(--text-muted)">Herkende specificaties</div>
+            <div class="flex flex-wrap gap-2">
+                {% if specs.product_type %}
+                <span class="px-2.5 py-1 rounded-full text-xs font-medium" style="background:var(--blue-bg);color:var(--blue-text);border:1px solid var(--blue-border)">
+                    {{ specs.product_type }}
+                </span>
+                {% endif %}
+                {% if specs.voltage %}
+                <span class="px-2.5 py-1 rounded-full text-xs" style="background:var(--bg-hover);color:var(--text-main)">{{ specs.voltage|int }}V</span>
+                {% endif %}
+                {% if specs.led_type %}
+                <span class="px-2.5 py-1 rounded-full text-xs" style="background:var(--bg-hover);color:var(--text-main)">SMD {{ specs.led_type|int }}</span>
+                {% endif %}
+                {% if specs.color %}
+                <span class="px-2.5 py-1 rounded-full text-xs" style="background:var(--bg-hover);color:var(--text-main)">{{ specs.color }}</span>
+                {% endif %}
+                {% if specs.ip_rating %}
+                <span class="px-2.5 py-1 rounded-full text-xs" style="background:var(--bg-hover);color:var(--text-main)">IP{{ specs.ip_rating|int }}</span>
+                {% endif %}
+                {% if specs.length_m %}
+                <span class="px-2.5 py-1 rounded-full text-xs" style="background:var(--bg-hover);color:var(--text-main)">{{ specs.length_m }}m</span>
+                {% endif %}
+                {% if specs.wattage %}
+                <span class="px-2.5 py-1 rounded-full text-xs" style="background:var(--bg-hover);color:var(--text-main)">{{ specs.wattage }}W</span>
+                {% endif %}
+                {% if specs.color_temp_k %}
+                <span class="px-2.5 py-1 rounded-full text-xs" style="background:var(--bg-hover);color:var(--text-main)">{{ specs.color_temp_k|int }}K</span>
+                {% endif %}
+                {% if specs.lumen %}
+                <span class="px-2.5 py-1 rounded-full text-xs" style="background:var(--bg-hover);color:var(--text-main)">{{ specs.lumen|int }}lm</span>
+                {% endif %}
+                {% if specs.cri %}
+                <span class="px-2.5 py-1 rounded-full text-xs" style="background:var(--bg-hover);color:var(--text-main)">CRI>{{ specs.cri|int }}</span>
+                {% endif %}
+                {% if specs.dimmable %}
+                <span class="px-2.5 py-1 rounded-full text-xs" style="background:var(--green-bg);color:var(--green-text)">Dimbaar</span>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Zoek formulier -->
+    <div class="rounded-xl border p-5 mb-6" style="background:var(--bg-surface);border-color:var(--border)">
+        <form method="POST" action="/articles/{{ article.beam_id }}/suggestions/search"
+              @submit="searching = true">
+            <div class="flex items-end gap-4">
+                <div class="flex-1">
+                    <label class="text-xs font-medium block mb-1.5" style="color:var(--text-muted)">Zoek bij concurrenten</label>
+                    <div class="flex flex-wrap gap-2">
+                        {% for c in competitors %}
+                        <div class="flex items-center rounded-lg border text-sm transition-colors"
+                             style="border-color:var(--border);color:var(--text-main)">
+                            <label class="flex items-center gap-1.5 px-3 py-1.5 cursor-pointer"
+                                   onmouseover="this.parentElement.style.background='var(--bg-hover)'" onmouseout="this.parentElement.style.background='transparent'">
+                                <input type="checkbox" name="comp_{{ c.id }}" value="{{ c.id }}"
+                                       checked class="rounded" style="accent-color:var(--accent)">
+                                {{ c.name }}
+                            </label>
+                            <a href="{{ c.base_url }}" target="_blank"
+                               class="px-2 py-1.5 border-l flex items-center"
+                               style="border-color:var(--border);color:var(--text-muted)"
+                               onmouseover="this.style.color='var(--blue-text)'" onmouseout="this.style.color='var(--text-muted)'"
+                               title="Open {{ c.name }} in nieuw tabblad">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/>
+                                </svg>
+                            </a>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+                <button type="submit" :disabled="searching"
+                        class="px-5 py-2.5 rounded-lg text-sm font-medium whitespace-nowrap transition-all"
+                        style="background:var(--accent);color:var(--accent-text)">
+                    <span x-show="!searching">Zoek suggesties</span>
+                    <span x-show="searching" class="flex items-center gap-2">
+                        <svg class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+                        </svg>
+                        Bezig met zoeken...
+                    </span>
+                </button>
+            </div>
+            <!-- Hidden field met geselecteerde competitor IDs -->
+            <input type="hidden" name="competitor_ids" x-ref="compIds">
+        </form>
+    </div>
+
+    <!-- Stats -->
+    {% if suggestions %}
+    <div class="grid grid-cols-3 gap-4 mb-6">
+        <div class="rounded-xl border p-4 text-center" style="background:var(--bg-surface);border-color:var(--border)">
+            <div class="text-2xl font-bold" style="color:var(--text-main)">{{ suggestions|length }}</div>
+            <div class="text-xs" style="color:var(--text-muted)">Totaal gevonden</div>
+        </div>
+        <div class="rounded-xl border p-4 text-center" style="background:var(--bg-surface);border-color:var(--border)">
+            <div class="text-2xl font-bold" style="color:var(--yellow-text)">{{ pending_count }}</div>
+            <div class="text-xs" style="color:var(--text-muted)">Wachtend op keuze</div>
+        </div>
+        <div class="rounded-xl border p-4 text-center" style="background:var(--bg-surface);border-color:var(--border)">
+            <div class="text-2xl font-bold" style="color:var(--green-text)">{{ accepted_count }}</div>
+            <div class="text-xs" style="color:var(--text-muted)">Gekoppeld</div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Suggesties lijst -->
+    <div class="rounded-xl border overflow-hidden" style="background:var(--bg-surface);border-color:var(--border)">
+        <div class="px-5 py-4 border-b flex items-center justify-between" style="border-color:var(--border)">
+            <div class="flex items-center gap-3">
+                {% if suggestions %}
+                <label class="flex items-center gap-2 cursor-pointer">
+                    <input type="checkbox" @change="toggleAll($event.target.checked)" class="rounded" style="accent-color:var(--accent)">
+                </label>
+                {% endif %}
+                <h2 class="text-base font-semibold" style="color:var(--text-main)">
+                    Suggesties
+                    <span class="text-sm font-normal" style="color:var(--text-muted)">({{ suggestions|length }})</span>
+                </h2>
+                <span x-show="selectedCount > 0" x-cloak class="text-xs px-2 py-0.5 rounded-full" style="background:var(--blue-bg);color:var(--blue-text);border:1px solid var(--blue-border)" x-text="selectedCount + ' geselecteerd'"></span>
+            </div>
+            <button x-show="selectedCount > 0" x-cloak
+                    @click="saveSelected()"
+                    :disabled="saving"
+                    class="px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2"
+                    style="background:var(--accent);color:var(--accent-text)">
+                <svg x-show="!saving" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
+                </svg>
+                <svg x-show="saving" class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+                </svg>
+                <span x-text="saving ? 'Opslaan...' : 'Opslaan (' + selectedCount + ')'"></span>
+            </button>
+        </div>
+
+        {% if suggestions %}
+        <div class="divide-y" style="border-color:var(--border)">
+            {% for s in suggestions %}
+            <div class="px-5 py-4 transition-colors suggestion-row"
+                 id="suggestion-{{ s.id }}"
+                 style="{% if s.status == 'accepted' %}background:var(--green-bg);{% endif %}"
+                 onmouseover="if(this.dataset.status!=='accepted')this.style.background='var(--bg-hover)'"
+                 onmouseout="if(this.dataset.status!=='accepted')this.style.background='transparent'"
+                 data-status="{{ s.status }}">
+                <div class="flex items-start gap-3">
+                    <!-- Checkbox voor bulk selectie -->
+                    {% if s.status == 'pending' %}
+                    <label class="flex items-center pt-0.5 cursor-pointer flex-shrink-0">
+                        <input type="checkbox" class="suggestion-check rounded" value="{{ s.id }}"
+                               @change="updateSelectedCount()" style="accent-color:var(--accent)">
+                    </label>
+                    {% else %}
+                    <div class="w-4 flex-shrink-0"></div>
+                    {% endif %}
+
+                    <!-- Product info -->
+                    <div class="flex-1 min-w-0">
+                        <div class="flex items-center gap-2 mb-1">
+                            <!-- Match score badge -->
+                            {% set score = s.match_score|float %}
+                            {% if score >= 70 %}
+                            <span class="px-2 py-0.5 rounded-full text-xs font-medium" style="background:var(--green-bg);color:var(--green-text);border:1px solid var(--green-border)">{{ score|int }}%</span>
+                            {% elif score >= 40 %}
+                            <span class="px-2 py-0.5 rounded-full text-xs font-medium" style="background:var(--yellow-bg);color:var(--yellow-text);border:1px solid var(--yellow-border)">{{ score|int }}%</span>
+                            {% else %}
+                            <span class="px-2 py-0.5 rounded-full text-xs font-medium" style="background:var(--bg-hover);color:var(--text-muted)">{{ score|int }}%</span>
+                            {% endif %}
+
+                            <!-- Concurrent naam -->
+                            <span class="text-xs font-medium px-2 py-0.5 rounded-full" style="background:var(--blue-bg);color:var(--blue-text);border:1px solid var(--blue-border)">
+                                {{ s.competitor.name }}
+                            </span>
+
+                            {% if s.status == 'accepted' %}
+                            <span class="text-xs font-medium px-2 py-0.5 rounded-full" style="background:var(--green-bg);color:var(--green-text);border:1px solid var(--green-border)">
+                                Gekoppeld
+                            </span>
+                            {% endif %}
+                        </div>
+
+                        <!-- Product naam -->
+                        <div class="text-sm font-medium mb-1" style="color:var(--text-main)">
+                            {{ s.competitor_product_name or 'Onbekend product' }}
+                        </div>
+
+                        <!-- URL -->
+                        <a href="{{ s.competitor_url }}" target="_blank"
+                           class="text-xs underline block truncate" style="color:var(--blue-text)"
+                           title="{{ s.competitor_url }}">
+                            {{ s.competitor_url }}
+                        </a>
+
+                        <!-- Match redenen -->
+                        {% if s.match_reasons %}
+                        <div class="flex flex-wrap gap-1.5 mt-2">
+                            {% for reason in s.match_reasons %}
+                            <span class="text-xs px-2 py-0.5 rounded" style="background:var(--bg-hover);color:var(--text-muted)">{{ reason }}</span>
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    <!-- Prijs + acties -->
+                    <div class="flex items-center gap-3 flex-shrink-0">
+                        {% if s.competitor_price %}
+                        <div class="text-right mr-2">
+                            <div class="text-lg font-bold" style="color:var(--text-main)">&euro; {{ "%.2f"|format(s.competitor_price|float) }}</div>
+                            {% if article.selling_price %}
+                                {% set diff = article.selling_price|float - s.competitor_price|float %}
+                                {% if diff > 0 %}
+                                <div class="text-xs" style="color:var(--red-text)">Wij +&euro;{{ "%.2f"|format(diff) }} duurder</div>
+                                {% elif diff < 0 %}
+                                <div class="text-xs" style="color:var(--green-text)">Wij &euro;{{ "%.2f"|format(diff|abs) }} goedkoper</div>
+                                {% else %}
+                                <div class="text-xs" style="color:var(--yellow-text)">Zelfde prijs</div>
+                                {% endif %}
+                            {% endif %}
+                        </div>
+                        {% endif %}
+
+                        {% if s.status == 'pending' %}
+                        <div class="actions-container flex items-center gap-2">
+                            <!-- Koppel knop -->
+                            <button @click="accept({{ s.id }})"
+                                    class="px-3 py-2 rounded-lg text-sm font-medium transition-all"
+                                    style="background:var(--green-bg);color:var(--green-text);border:1px solid var(--green-border)"
+                                    title="Koppel dit product">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
+                                </svg>
+                            </button>
+
+                            <!-- Afwijzen knop -->
+                            <button @click="reject({{ s.id }})"
+                                    class="px-3 py-2 rounded-lg text-sm font-medium transition-all"
+                                    style="color:var(--red-text);border:1px solid var(--border)"
+                                    title="Niet koppelen">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                                </svg>
+                            </button>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="px-5 py-12 text-center">
+            <svg class="w-12 h-12 mx-auto mb-3" style="color:var(--text-muted)" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+            </svg>
+            <p class="text-sm" style="color:var(--text-muted)">
+                Nog geen suggesties. Klik op <strong>Zoek suggesties</strong> om soortgelijke producten bij concurrenten te vinden.
+            </p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<script>
+function suggestionsApp() {
+    return {
+        searching: false,
+
+        async accept(id) {
+            const row = document.getElementById('suggestion-' + id);
+            if (!row) return;
+            try {
+                const resp = await fetch('/suggestions/' + id + '/accept-json', { method: 'POST' });
+                const data = await resp.json();
+                if (data.ok) {
+                    row.style.background = 'var(--green-bg)';
+                    row.dataset.status = 'accepted';
+                    // Vervang knoppen door "Gekoppeld" label
+                    const actions = row.querySelector('.actions-container');
+                    if (actions) {
+                        const label = document.createElement('span');
+                        label.className = 'text-xs font-medium px-3 py-1.5 rounded-full';
+                        label.style.cssText = 'background:var(--green-bg);color:var(--green-text);border:1px solid var(--green-border)';
+                        label.textContent = 'Gekoppeld';
+                        actions.replaceWith(label);
+                    }
+                }
+            } catch (e) {
+                console.error(e);
+            }
+        },
+
+        async reject(id) {
+            const row = document.getElementById('suggestion-' + id);
+            if (!row) return;
+            try {
+                const resp = await fetch('/suggestions/' + id + '/reject-json', { method: 'POST' });
+                const data = await resp.json();
+                if (data.ok) {
+                    row.style.transition = 'opacity 0.3s, max-height 0.3s';
+                    row.style.opacity = '0';
+                    row.style.maxHeight = '0';
+                    row.style.overflow = 'hidden';
+                    row.style.padding = '0';
+                    setTimeout(() => row.remove(), 350);
+                }
+            } catch (e) {
+                console.error(e);
+            }
+        },
+
+        init() {
+            const form = this.$el.querySelector('form');
+            if (form) {
+                form.addEventListener('submit', () => {
+                    const checked = form.querySelectorAll('input[type="checkbox"]:checked');
+                    const ids = Array.from(checked).map(cb => cb.value).join(',');
+                    this.$refs.compIds.value = ids;
+                });
+            }
+        }
+    }
+}
+</script>
+{% endblock %}

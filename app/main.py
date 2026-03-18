@@ -14,15 +14,23 @@ from app.config import settings
 from app.database import get_db
 from app.models import (
     Competitor, ScraperConfig, TrackedProduct, PriceHistory,
-    ScrapeJob, PriceAlert, BeamArticle,
+    ScrapeJob, PriceAlert, BeamArticle, ProductSuggestion,
 )
 from app.services.scraper_service import ScraperService
 from app.services.beam_sync_service import BeamSyncService
+from app.services.suggestion_service import SuggestionService, parse_specs
 
 app = FastAPI(title="PriceTracker", version="1.0.0")
 
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
 templates = Jinja2Templates(directory="app/templates")
+
+from app.scheduler import start_scheduler
+
+
+@app.on_event("startup")
+async def startup_event():
+    start_scheduler()
 
 
 # --- DASHBOARD ---
@@ -365,27 +373,190 @@ async def scrape_article_all(beam_id: int, db: Session = Depends(get_db)):
     return RedirectResponse(url=f"/articles/{beam_id}", status_code=303)
 
 
+# --- PRODUCT SUGGESTIES ---
+
+@app.get("/articles/{beam_id}/suggestions", response_class=HTMLResponse)
+async def suggestions_page(beam_id: int, request: Request, db: Session = Depends(get_db)):
+    """Suggesties pagina voor een artikel."""
+    article = db.query(BeamArticle).filter_by(beam_id=beam_id).first()
+    if not article:
+        raise HTTPException(status_code=404)
+
+    specs = parse_specs(article.article_name)
+    competitors = db.query(Competitor).filter_by(is_active=True).order_by(Competitor.name).all()
+
+    service = SuggestionService(db)
+    suggestions = service.get_suggestions(beam_id)
+
+    # Telling per status
+    accepted = sum(1 for s in suggestions if s.status == "accepted")
+    pending = sum(1 for s in suggestions if s.status == "pending")
+
+    return templates.TemplateResponse("articles/suggestions.html", {
+        "request": request,
+        "article": article,
+        "specs": specs,
+        "competitors": competitors,
+        "suggestions": suggestions,
+        "accepted_count": accepted,
+        "pending_count": pending,
+    })
+
+
+@app.post("/articles/{beam_id}/suggestions/search")
+async def suggestions_search(
+    beam_id: int,
+    competitor_ids: str = Form(""),
+    db: Session = Depends(get_db),
+):
+    """Start een zoekopdracht naar suggesties bij concurrenten."""
+    ids = [int(x) for x in competitor_ids.split(",") if x.strip().isdigit()] if competitor_ids else None
+    service = SuggestionService(db)
+    await service.find_suggestions(beam_id, competitor_ids=ids)
+    return RedirectResponse(url=f"/articles/{beam_id}/suggestions", status_code=303)
+
+
+@app.post("/suggestions/{suggestion_id}/accept")
+async def suggestion_accept(suggestion_id: int, db: Session = Depends(get_db)):
+    """Accepteer een suggestie - maakt een TrackedProduct aan."""
+    service = SuggestionService(db)
+    product = service.accept_suggestion(suggestion_id)
+    if not product:
+        raise HTTPException(status_code=404)
+
+    suggestion = db.query(ProductSuggestion).get(suggestion_id)
+    beam_id = suggestion.beam_article_id if suggestion else 0
+    return RedirectResponse(url=f"/articles/{beam_id}/suggestions", status_code=303)
+
+
+@app.post("/suggestions/{suggestion_id}/reject")
+async def suggestion_reject(suggestion_id: int, db: Session = Depends(get_db)):
+    """Wijs een suggestie af."""
+    service = SuggestionService(db)
+    suggestion = db.query(ProductSuggestion).get(suggestion_id)
+    beam_id = suggestion.beam_article_id if suggestion else 0
+    service.reject_suggestion(suggestion_id)
+    return RedirectResponse(url=f"/articles/{beam_id}/suggestions", status_code=303)
+
+
+@app.post("/suggestions/{suggestion_id}/reject-json")
+async def suggestion_reject_json(suggestion_id: int, db: Session = Depends(get_db)):
+    """Wijs een suggestie af (AJAX)."""
+    service = SuggestionService(db)
+    service.reject_suggestion(suggestion_id)
+    return JSONResponse({"ok": True})
+
+
+@app.post("/suggestions/{suggestion_id}/accept-json")
+async def suggestion_accept_json(suggestion_id: int, db: Session = Depends(get_db)):
+    """Accepteer een suggestie (AJAX)."""
+    service = SuggestionService(db)
+    product = service.accept_suggestion(suggestion_id)
+    if not product:
+        return JSONResponse({"ok": False, "error": "Niet gevonden"}, status_code=404)
+    return JSONResponse({"ok": True, "product_id": product.id})
+
+
+@app.post("/suggestions/bulk-accept")
+async def suggestions_bulk_accept(
+    suggestion_ids: str = Form(""),
+    beam_id: int = Form(0),
+    db: Session = Depends(get_db),
+):
+    """Accepteer meerdere suggesties tegelijk."""
+    service = SuggestionService(db)
+    ids = [int(x) for x in suggestion_ids.split(",") if x.strip().isdigit()]
+    for sid in ids:
+        service.accept_suggestion(sid)
+    if beam_id:
+        return RedirectResponse(url=f"/articles/{beam_id}/suggestions", status_code=303)
+    return RedirectResponse(url="/products", status_code=303)
+
+
+@app.post("/api/suggestions/bulk-accept")
+async def api_suggestions_bulk_accept(request: Request, db: Session = Depends(get_db)):
+    """Accepteer meerdere suggesties tegelijk (AJAX)."""
+    body = await request.json()
+    ids = body.get("ids", [])
+    service = SuggestionService(db)
+    accepted = 0
+    for sid in ids:
+        product = service.accept_suggestion(sid)
+        if product:
+            accepted += 1
+    return JSONResponse({"ok": True, "accepted": accepted})
+
+
+# --- PRIJSGESCHIEDENIS PAGINA ---
+
+@app.get("/history/{product_id}", response_class=HTMLResponse)
+async def history_page(product_id: int, request: Request, db: Session = Depends(get_db)):
+    """Price history page with chart for a tracked product."""
+    product = db.query(TrackedProduct).get(product_id)
+    if not product:
+        raise HTTPException(status_code=404)
+    history = (
+        db.query(PriceHistory)
+        .filter_by(tracked_product_id=product_id)
+        .order_by(PriceHistory.scraped_at)
+        .all()
+    )
+    return templates.TemplateResponse("history.html", {
+        "request": request,
+        "product": product,
+        "history": history,
+    })
+
+
 # --- TRACKED PRODUCTS ---
 
 @app.get("/products", response_class=HTMLResponse)
 async def products_index(
     request: Request,
-    competitor_id: int = None,
     db: Session = Depends(get_db),
 ):
-    query = db.query(TrackedProduct).order_by(TrackedProduct.beam_article_name)
-    if competitor_id:
-        query = query.filter_by(competitor_id=competitor_id)
-    products = query.all()
-    competitors = db.query(Competitor).order_by(Competitor.name).all()
-    beam_articles = db.query(BeamArticle).order_by(BeamArticle.article_name).all()
+    products = (
+        db.query(TrackedProduct)
+        .filter_by(is_active=True)
+        .order_by(TrackedProduct.beam_article_name)
+        .all()
+    )
+
+    # Groepeer per artikel
+    grouped = {}
+    for p in products:
+        key = p.beam_article_id or f"no_{p.id}"
+        if key not in grouped:
+            grouped[key] = {
+                "beam_article_id": p.beam_article_id,
+                "beam_article_name": p.beam_article_name or "Niet gekoppeld",
+                "beam_article_number": p.beam_article_number,
+                "beam_selling_price": p.beam_selling_price,
+                "category": p.category,
+                "products": [],
+                "has_error": False,
+                "all_ok": True,
+                "cheaper_count": 0,
+                "expensive_count": 0,
+            }
+        grouped[key]["products"].append(p)
+        if p.last_error or (p.consecutive_errors and p.consecutive_errors > 0):
+            grouped[key]["has_error"] = True
+            grouped[key]["all_ok"] = False
+        if not p.last_price:
+            grouped[key]["all_ok"] = False
+        if p.last_price and p.beam_selling_price:
+            if p.beam_selling_price < p.last_price:
+                grouped[key]["cheaper_count"] += 1
+            elif p.beam_selling_price > p.last_price:
+                grouped[key]["expensive_count"] += 1
+
+    articles = list(grouped.values())
 
     return templates.TemplateResponse("products/index.html", {
         "request": request,
-        "products": products,
-        "competitors": competitors,
-        "beam_articles": beam_articles,
-        "selected_competitor_id": competitor_id,
+        "articles": articles,
+        "total_products": len(products),
     })
 
 
@@ -573,6 +744,27 @@ async def api_preview(url: str = Form(...)):
             "error": str(e),
             "url": url,
         })
+
+
+# --- PRIJSGESCHIEDENIS API ---
+
+@app.get("/api/price-history/{product_id}")
+async def api_price_history(product_id: int, db: Session = Depends(get_db)):
+    """Get price history for a tracked product (for charts)."""
+    history = (
+        db.query(PriceHistory)
+        .filter_by(tracked_product_id=product_id)
+        .order_by(PriceHistory.scraped_at)
+        .all()
+    )
+    return [
+        {
+            "date": h.scraped_at.strftime("%Y-%m-%d %H:%M") if h.scraped_at else None,
+            "price": str(h.price) if h.price else None,
+            "stock_status": h.stock_status,
+        }
+        for h in history
+    ]
 
 
 # --- API (voor AJAX) ---
