@@ -1,0 +1,258 @@
+{% extends "layouts/app.html" %}
+{% block title %}{{ article.article_name }}{% endblock %}
+{% block content %}
+<div class="max-w-4xl" x-data="urlTracker()">
+    <div class="mb-6">
+        <a href="/articles" class="text-sm" style="color:var(--text-muted)">&larr; Terug naar artikelen</a>
+    </div>
+
+    <!-- Artikel info -->
+    <div class="rounded-xl border p-6 mb-6" style="background:var(--bg-surface);border-color:var(--border)">
+        <div class="flex items-start justify-between">
+            <div>
+                <h1 class="text-xl font-bold tracking-tight" style="color:var(--text-main)">{{ article.article_name }}</h1>
+                <div class="flex items-center gap-4 mt-2 text-sm" style="color:var(--text-muted)">
+                    {% if article.article_number %}
+                    <span class="font-mono">{{ article.article_number }}</span>
+                    {% endif %}
+                    {% if article.category_1 %}
+                    <span class="px-2 py-0.5 rounded-full text-xs" style="background:var(--purple-bg);color:var(--purple-text);border:1px solid var(--purple-border)">{{ article.category_1 }}</span>
+                    {% endif %}
+                    {% if article.supplier_name %}
+                    <span>{{ article.supplier_name }}</span>
+                    {% endif %}
+                </div>
+            </div>
+            <div class="text-right">
+                {% if article.selling_price %}
+                <div class="text-2xl font-bold" style="color:var(--text-main)">&euro; {{ "%.2f"|format(article.selling_price|float) }}</div>
+                <div class="text-xs" style="color:var(--text-muted)">Verkoopprijs</div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- URL invoer -->
+    <div class="rounded-xl border p-5 mb-6" style="background:var(--bg-surface);border-color:var(--border)">
+        <h2 class="text-base font-semibold mb-3" style="color:var(--text-main)">Concurrent-URLs toevoegen</h2>
+
+        <!-- Opgeslagen URLs (verschijnen na toevoegen) -->
+        <template x-for="(saved, i) in savedUrls" :key="i">
+            <div class="flex items-center gap-3 mb-2 px-3 py-2 rounded-lg text-sm overflow-hidden min-w-0"
+                 style="background:var(--green-bg);border:1px solid var(--green-border)">
+                <svg class="w-4 h-4 flex-shrink-0" style="color:var(--green-text)" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
+                </svg>
+                <span class="flex-1 truncate" style="color:var(--green-text)" x-text="saved.url"></span>
+                <span class="text-xs flex-shrink-0" style="color:var(--green-text)" x-text="saved.competitor"></span>
+            </div>
+        </template>
+
+        <!-- Actief invoerveld -->
+        <div class="flex gap-3">
+            <div class="flex-1 relative">
+                <input type="url" x-model="currentUrl" x-ref="urlInput"
+                       @keydown.enter.prevent="saveUrl()"
+                       @input="detectDomain()"
+                       @paste="setTimeout(() => detectDomain(), 50)"
+                       placeholder="Plak een concurrent-URL..."
+                       class="w-full px-4 py-2.5 rounded-lg border text-sm outline-none transition-all"
+                       :style="currentUrl.length > 10 ? 'background:var(--bg-base);border-color:var(--accent);color:var(--text-main);ring:2px' : 'background:var(--bg-base);border-color:var(--border);color:var(--text-main)'"
+                       :disabled="saving">
+
+                <!-- Domein herkenning -->
+                <div x-show="detectedDomain" x-cloak
+                     class="absolute right-3 top-1/2 -translate-y-1/2 text-xs px-2 py-0.5 rounded-full"
+                     style="background:var(--blue-bg);color:var(--blue-text);border:1px solid var(--blue-border)">
+                    <span x-text="detectedDomain"></span>
+                </div>
+            </div>
+
+            <!-- Opslaan knop - verschijnt als er een URL is -->
+            <button x-show="currentUrl.length > 10" x-cloak
+                    @click="saveUrl()"
+                    :disabled="saving"
+                    class="px-4 py-2.5 rounded-lg text-sm font-medium whitespace-nowrap transition-all"
+                    style="background:var(--accent);color:var(--accent-text)">
+                <span x-show="!saving">Opslaan</span>
+                <span x-show="saving">Bezig...</span>
+            </button>
+        </div>
+
+        <!-- Foutmelding -->
+        <div x-show="error" x-cloak class="mt-2 text-xs px-3 py-2 rounded-lg"
+             style="background:var(--red-bg);color:var(--red-text);border:1px solid var(--red-border)"
+             x-text="error"></div>
+
+        <p class="text-xs mt-3" style="color:var(--text-muted)">
+            Plak een URL en druk op Enter of klik Opslaan. De concurrent wordt automatisch herkend.
+            Na opslaan verschijnt een nieuw veld voor de volgende URL.
+        </p>
+    </div>
+
+    <!-- Gekoppelde concurrenten -->
+    <div class="rounded-xl border overflow-hidden" style="background:var(--bg-surface);border-color:var(--border);overflow-x:auto">
+        <div class="px-5 py-4 border-b flex items-center justify-between" style="border-color:var(--border)">
+            <h2 class="text-base font-semibold" style="color:var(--text-main)">
+                Gevolgde concurrenten
+                <span class="text-sm font-normal" style="color:var(--text-muted)">(<span x-text="totalTracked">{{ tracked|length }}</span>)</span>
+            </h2>
+            {% if tracked %}
+            <form method="POST" action="/scrape/article/{{ article.beam_id }}">
+                <button type="submit" class="px-3 py-1.5 rounded-lg text-xs font-medium border"
+                        style="border-color:var(--border);color:var(--text-main)">
+                    Alles scrapen
+                </button>
+            </form>
+            {% endif %}
+        </div>
+
+        <div id="tracked-list">
+        {% if tracked %}
+        <table class="w-full">
+            <thead>
+                <tr class="border-b" style="border-color:var(--border)">
+                    <th class="text-left text-xs font-medium px-5 py-3" style="color:var(--text-muted)">Concurrent</th>
+                    <th class="text-right text-xs font-medium px-5 py-3" style="color:var(--text-muted)">Hun prijs</th>
+                    <th class="text-right text-xs font-medium px-5 py-3" style="color:var(--text-muted)">Verschil</th>
+                    <th class="text-center text-xs font-medium px-5 py-3" style="color:var(--text-muted)">Status</th>
+                    <th class="text-right text-xs font-medium px-5 py-3" style="color:var(--text-muted)">Acties</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for t in tracked %}
+                <tr class="border-b transition-colors" style="border-color:var(--border)"
+                    onmouseover="this.style.background='var(--bg-hover)'" onmouseout="this.style.background='transparent'">
+                    <td class="px-5 py-3">
+                        <div class="text-sm font-medium" style="color:var(--text-main)">{{ t.competitor.name }}</div>
+                        <a href="{{ t.competitor_url }}" target="_blank"
+                           class="text-xs underline block truncate max-w-[300px]" style="color:var(--blue-text)"
+                           title="{{ t.competitor_url }}">
+                            {{ t.competitor_url }}
+                        </a>
+                        {% if t.competitor_product_name %}
+                        <div class="text-xs mt-0.5" style="color:var(--text-muted)">{{ t.competitor_product_name[:60] }}</div>
+                        {% endif %}
+                    </td>
+                    <td class="px-5 py-3 text-right">
+                        {% if t.last_price %}
+                        <span class="text-sm font-medium" style="color:var(--text-main)">&euro; {{ "%.2f"|format(t.last_price|float) }}</span>
+                        {% else %}
+                        <span class="text-sm" style="color:var(--text-muted)">-</span>
+                        {% endif %}
+                    </td>
+                    <td class="px-5 py-3 text-right">
+                        {% if t.last_price and article.selling_price %}
+                            {% set diff = article.selling_price|float - t.last_price|float %}
+                            {% if diff > 0 %}
+                            <span class="text-sm font-medium" style="color:var(--red-text)">+&euro; {{ "%.2f"|format(diff) }}</span>
+                            {% elif diff < 0 %}
+                            <span class="text-sm font-medium" style="color:var(--green-text)">-&euro; {{ "%.2f"|format(diff|abs) }}</span>
+                            {% else %}
+                            <span class="text-sm" style="color:var(--yellow-text)">Gelijk</span>
+                            {% endif %}
+                        {% else %}
+                        <span class="text-sm" style="color:var(--text-muted)">-</span>
+                        {% endif %}
+                    </td>
+                    <td class="px-5 py-3 text-center">
+                        {% if t.last_error %}
+                        <span class="text-xs px-2 py-0.5 rounded-full" style="background:var(--red-bg);color:var(--red-text)">Fout</span>
+                        {% elif t.last_price %}
+                        <span class="text-xs px-2 py-0.5 rounded-full" style="background:var(--green-bg);color:var(--green-text)">OK</span>
+                        {% else %}
+                        <span class="text-xs px-2 py-0.5 rounded-full" style="background:var(--bg-hover);color:var(--text-muted)">Wachtend</span>
+                        {% endif %}
+                    </td>
+                    <td class="px-5 py-3 text-right">
+                        <div class="flex items-center justify-end gap-2">
+                            <form method="POST" action="/scrape/product/{{ t.id }}">
+                                <button type="submit" class="text-xs px-2 py-1 rounded border"
+                                        style="border-color:var(--border);color:var(--text-main)">Scrape</button>
+                            </form>
+                            <form method="POST" action="/products/{{ t.id }}/delete"
+                                  onsubmit="return confirm('Verwijderen?')">
+                                <button type="submit" class="text-xs px-2 py-1 rounded" style="color:var(--red-text)">X</button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <div class="px-5 py-8 text-center">
+            <p class="text-sm" style="color:var(--text-muted)">Nog geen concurrenten gekoppeld. Plak hierboven een URL om te starten.</p>
+        </div>
+        {% endif %}
+        </div>
+    </div>
+</div>
+
+<script>
+function urlTracker() {
+    return {
+        currentUrl: '',
+        detectedDomain: '',
+        saving: false,
+        error: '',
+        savedUrls: [],
+        totalTracked: {{ tracked|length }},
+
+        detectDomain() {
+            this.error = '';
+            try {
+                if (this.currentUrl.length > 10) {
+                    let url = this.currentUrl;
+                    if (!url.startsWith('http')) url = 'https://' + url;
+                    const parsed = new URL(url);
+                    this.detectedDomain = parsed.hostname.replace('www.', '');
+                } else {
+                    this.detectedDomain = '';
+                }
+            } catch {
+                this.detectedDomain = '';
+            }
+        },
+
+        async saveUrl() {
+            if (this.currentUrl.length < 10 || this.saving) return;
+            this.saving = true;
+            this.error = '';
+
+            try {
+                const formData = new FormData();
+                formData.append('url', this.currentUrl);
+
+                const resp = await fetch('/articles/{{ article.beam_id }}/track', {
+                    method: 'POST',
+                    body: formData,
+                    redirect: 'manual',
+                });
+
+                if (resp.status === 303 || resp.status === 200 || resp.type === 'opaqueredirect') {
+                    this.savedUrls.push({
+                        url: this.currentUrl,
+                        competitor: this.detectedDomain,
+                    });
+                    this.totalTracked++;
+                    this.currentUrl = '';
+                    this.detectedDomain = '';
+
+                    // Focus terug op het invoerveld voor de volgende URL
+                    this.$nextTick(() => {
+                        this.$refs.urlInput.focus();
+                    });
+                } else {
+                    this.error = 'Kon URL niet opslaan. Probeer opnieuw.';
+                }
+            } catch (e) {
+                this.error = 'Fout bij opslaan: ' + e.message;
+            }
+
+            this.saving = false;
+        }
+    }
+}
+</script>
+{% endblock %}

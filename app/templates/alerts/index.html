@@ -21,7 +21,7 @@
     <div class="space-y-2">
         {% for alert in alerts %}
         <div class="rounded-xl border p-4 flex items-center justify-between {% if not alert.is_read %}ring-1{% endif %}"
-             style="background:var(--bg-surface);border-color:var(--border);{% if not alert.is_read %}ring-color:var(--red-border){% endif %}">
+             style="background:var(--bg-surface);border-color:var(--border);{% if not alert.is_read %}--tw-ring-color:var(--red-border){% endif %}">
             <div class="flex-1">
                 <div class="flex items-center gap-2">
                     {% if not alert.is_read %}

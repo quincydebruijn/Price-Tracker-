@@ -15,7 +15,7 @@ class BeamSyncService:
     async def sync_articles(self) -> dict:
         """Fetch articles from Beam API and update local cache."""
         try:
-            async with httpx.AsyncClient(timeout=30.0) as client:
+            async with httpx.AsyncClient(timeout=30.0, verify=False) as client:
                 resp = await client.get(
                     f"{settings.beam_api_url}/articles",
                     headers={"X-API-Key": settings.beam_api_key},

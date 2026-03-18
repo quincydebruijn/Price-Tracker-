@@ -1,97 +1,235 @@
 {% extends "layouts/app.html" %}
 {% block title %}Product volgen{% endblock %}
 {% block content %}
-<div class="max-w-2xl">
+<div class="max-w-2xl" x-data="productTracker()">
     <div class="mb-8">
         <a href="/products" class="text-sm" style="color:var(--text-muted)">&larr; Terug naar producten</a>
         <h1 class="text-2xl font-bold tracking-tight mt-2" style="color:var(--text-main)">Product volgen</h1>
-        <p class="text-sm mt-1" style="color:var(--text-muted)">Koppel een concurrent-productpagina aan jouw artikel</p>
+        <p class="text-sm mt-1" style="color:var(--text-muted)">Zoek een artikel, plak concurrent-URLs, klaar</p>
     </div>
 
-    <form method="POST" action="/products" class="rounded-xl border p-6 space-y-5"
-          style="background:var(--bg-surface);border-color:var(--border)">
-
-        <div>
-            <label class="block text-sm font-medium mb-1.5" style="color:var(--text-main)">Concurrent *</label>
-            <select name="competitor_id" required
-                    class="w-full px-3 py-2 rounded-lg border text-sm outline-none"
-                    style="background:var(--bg-base);border-color:var(--border);color:var(--text-main)">
-                <option value="">Kies een concurrent...</option>
-                {% for c in competitors %}
-                <option value="{{ c.id }}">{{ c.name }}</option>
-                {% endfor %}
-            </select>
-            {% if not competitors %}
-            <p class="text-xs mt-1" style="color:var(--yellow-text)">
-                Voeg eerst een <a href="/competitors/create" class="underline">concurrent toe</a>.
-            </p>
-            {% endif %}
+    <!-- Stap 1: Artikel zoeken -->
+    <div class="rounded-xl border p-6 mb-4" style="background:var(--bg-surface);border-color:var(--border)">
+        <div class="flex items-center gap-2 mb-4">
+            <span class="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold"
+                  :style="selectedArticle ? 'background:var(--green-bg);color:var(--green-text)' : 'background:var(--accent);color:var(--accent-text)'">
+                <span x-show="!selectedArticle">1</span>
+                <svg x-show="selectedArticle" x-cloak class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
+            </span>
+            <h2 class="text-base font-semibold" style="color:var(--text-main)">Kies een artikel</h2>
         </div>
 
-        <div>
-            <label class="block text-sm font-medium mb-1.5" style="color:var(--text-main)">Product URL bij concurrent *</label>
-            <input type="url" name="competitor_url" required
-                   placeholder="https://ledshop.nl/led-strip-5050-warm-wit.html"
-                   class="w-full px-3 py-2 rounded-lg border text-sm outline-none"
-                   style="background:var(--bg-base);border-color:var(--border);color:var(--text-main)">
-            <p class="text-xs mt-1" style="color:var(--text-muted)">Plak de volledige URL van het product op de concurrent-website</p>
-        </div>
+        <!-- Zoek veld -->
+        <div x-show="!selectedArticle" class="relative">
+            <input type="text" x-model="articleSearch" x-ref="articleInput"
+                   @input.debounce.300ms="searchArticles()"
+                   placeholder="Zoek op artikelnaam of nummer..."
+                   class="w-full px-4 py-2.5 rounded-lg border text-sm outline-none"
+                   style="background:var(--bg-base);border-color:var(--border);color:var(--text-main)"
+                   autofocus>
 
-        <div x-data="{ search: '', results: [], selected: null }" class="relative">
-            <label class="block text-sm font-medium mb-1.5" style="color:var(--text-main)">Koppel aan mijn artikel</label>
-            <input type="text" x-model="search" placeholder="Zoek op artikelnaam of nummer..."
-                   @input.debounce.300ms="
-                       if(search.length >= 2) {
-                           fetch('/api/beam-articles?q=' + encodeURIComponent(search))
-                               .then(r => r.json())
-                               .then(d => results = d)
-                       } else { results = [] }
-                   "
-                   class="w-full px-3 py-2 rounded-lg border text-sm outline-none"
-                   style="background:var(--bg-base);border-color:var(--border);color:var(--text-main)">
-            <input type="hidden" name="beam_article_id" :value="selected">
-
-            <!-- Search results dropdown -->
-            <div x-show="results.length > 0 && !selected" x-cloak
+            <!-- Resultaten dropdown -->
+            <div x-show="articleResults.length > 0" x-cloak
                  class="absolute z-10 w-full mt-1 rounded-lg border shadow-lg max-h-60 overflow-y-auto"
                  style="background:var(--bg-surface);border-color:var(--border)">
-                <template x-for="a in results" :key="a.beam_id">
-                    <button type="button"
-                            @click="selected = a.beam_id; search = a.article_name; results = []"
-                            class="w-full text-left px-3 py-2 text-sm transition-colors"
-                            style="color:var(--text-main)"
+                <template x-for="a in articleResults" :key="a.beam_id">
+                    <button type="button" @click="selectArticle(a)"
+                            class="w-full text-left px-4 py-2.5 text-sm transition-colors border-b"
+                            style="color:var(--text-main);border-color:var(--border)"
                             onmouseover="this.style.background='var(--bg-hover)'" onmouseout="this.style.background='transparent'">
                         <div class="font-medium" x-text="a.article_name"></div>
-                        <div class="text-xs flex gap-3" style="color:var(--text-muted)">
+                        <div class="text-xs flex gap-3 mt-0.5" style="color:var(--text-muted)">
                             <span x-text="a.article_number"></span>
                             <span x-show="a.selling_price" x-text="'€ ' + a.selling_price"></span>
+                            <span x-show="a.category_1" x-text="a.category_1"></span>
                         </div>
                     </button>
                 </template>
             </div>
+        </div>
 
-            <!-- Selected article display -->
-            <div x-show="selected" x-cloak class="mt-2 p-2 rounded-lg text-sm flex items-center justify-between"
-                 style="background:var(--green-bg);color:var(--green-text)">
-                <span x-text="search"></span>
-                <button type="button" @click="selected = null; search = ''" class="text-xs underline">Wijzig</button>
+        <!-- Geselecteerd artikel -->
+        <div x-show="selectedArticle" x-cloak
+             class="flex items-center justify-between p-3 rounded-lg"
+             style="background:var(--green-bg);border:1px solid var(--green-border)">
+            <div>
+                <div class="text-sm font-medium" style="color:var(--green-text)" x-text="selectedArticle?.article_name"></div>
+                <div class="text-xs mt-0.5" style="color:var(--green-text)">
+                    <span x-text="selectedArticle?.article_number"></span>
+                    <span x-show="selectedArticle?.selling_price"> · € <span x-text="selectedArticle?.selling_price"></span></span>
+                </div>
+            </div>
+            <button type="button" @click="clearArticle()" class="text-xs underline" style="color:var(--green-text)">Wijzig</button>
+        </div>
+    </div>
+
+    <!-- Stap 2: URLs toevoegen -->
+    <div class="rounded-xl border p-6" style="background:var(--bg-surface);border-color:var(--border)"
+         :style="!selectedArticle ? 'opacity:0.5;pointer-events:none' : ''">
+        <div class="flex items-center gap-2 mb-4">
+            <span class="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold"
+                  :style="savedUrls.length > 0 ? 'background:var(--green-bg);color:var(--green-text)' : 'background:var(--accent);color:var(--accent-text)'">
+                <span x-show="savedUrls.length === 0">2</span>
+                <svg x-show="savedUrls.length > 0" x-cloak class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
+            </span>
+            <h2 class="text-base font-semibold" style="color:var(--text-main)">Plak concurrent-URLs</h2>
+        </div>
+
+        <!-- Opgeslagen URLs -->
+        <template x-for="(saved, i) in savedUrls" :key="i">
+            <div class="flex items-center gap-3 mb-2 px-3 py-2 rounded-lg text-sm overflow-hidden min-w-0"
+                 style="background:var(--green-bg);border:1px solid var(--green-border)">
+                <svg class="w-4 h-4 flex-shrink-0" style="color:var(--green-text)" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
+                </svg>
+                <span class="flex-1 truncate" style="color:var(--green-text)" x-text="saved.url"></span>
+                <span class="text-xs flex-shrink-0 px-2 py-0.5 rounded-full"
+                      style="background:var(--blue-bg);color:var(--blue-text)" x-text="saved.competitor"></span>
+            </div>
+        </template>
+
+        <!-- URL invoerveld -->
+        <div class="flex gap-3">
+            <div class="flex-1 relative">
+                <input type="url" x-model="currentUrl" x-ref="urlInput"
+                       @keydown.enter.prevent="saveUrl()"
+                       @input="detectDomain()"
+                       @paste="setTimeout(() => detectDomain(), 50)"
+                       :placeholder="savedUrls.length === 0 ? 'Plak de eerste concurrent-URL...' : 'Plak nog een URL van een andere concurrent...'"
+                       class="w-full px-4 py-2.5 rounded-lg border text-sm outline-none transition-all"
+                       :style="currentUrl.length > 10 ? 'background:var(--bg-base);border-color:var(--accent);color:var(--text-main)' : 'background:var(--bg-base);border-color:var(--border);color:var(--text-main)'"
+                       :disabled="saving">
+
+                <div x-show="detectedDomain" x-cloak
+                     class="absolute right-3 top-1/2 -translate-y-1/2 text-xs px-2 py-0.5 rounded-full"
+                     style="background:var(--blue-bg);color:var(--blue-text);border:1px solid var(--blue-border)">
+                    <span x-text="detectedDomain"></span>
+                </div>
             </div>
 
-            <p class="text-xs mt-1" style="color:var(--text-muted)">
-                Sync eerst met Beam als je geen artikelen ziet (knop in de sidebar).
-            </p>
+            <button x-show="currentUrl.length > 10" x-cloak
+                    @click="saveUrl()"
+                    :disabled="saving"
+                    class="px-4 py-2.5 rounded-lg text-sm font-medium whitespace-nowrap"
+                    style="background:var(--accent);color:var(--accent-text)">
+                <span x-show="!saving">Opslaan</span>
+                <span x-show="saving">Bezig...</span>
+            </button>
         </div>
 
-        <div class="flex gap-3">
-            <button type="submit" class="px-4 py-2 rounded-lg text-sm font-medium"
-                    style="background:var(--accent);color:var(--accent-text)">
-                Product volgen
-            </button>
-            <a href="/products" class="px-4 py-2 rounded-lg text-sm font-medium border"
-               style="border-color:var(--border);color:var(--text-main)">
-                Annuleren
-            </a>
-        </div>
-    </form>
+        <!-- Foutmelding -->
+        <div x-show="error" x-cloak class="mt-2 text-xs px-3 py-2 rounded-lg"
+             style="background:var(--red-bg);color:var(--red-text);border:1px solid var(--red-border)"
+             x-text="error"></div>
+
+        <p class="text-xs mt-3" style="color:var(--text-muted)">
+            Plak een URL en druk Enter of klik Opslaan. De concurrent wordt automatisch herkend op basis van het domein.
+            Na opslaan verschijnt een nieuw veld voor de volgende concurrent.
+        </p>
+    </div>
+
+    <!-- Klaar knop -->
+    <div x-show="savedUrls.length > 0" x-cloak class="mt-4 flex gap-3">
+        <a href="/products" class="px-4 py-2.5 rounded-lg text-sm font-medium"
+           style="background:var(--accent);color:var(--accent-text)">
+            Klaar - terug naar producten
+        </a>
+        <span class="self-center text-sm" style="color:var(--text-muted)" x-text="savedUrls.length + ' URL(s) opgeslagen'"></span>
+    </div>
 </div>
+
+<script>
+function productTracker() {
+    return {
+        // Stap 1: Artikel
+        articleSearch: '',
+        articleResults: [],
+        selectedArticle: null,
+
+        // Stap 2: URLs
+        currentUrl: '',
+        detectedDomain: '',
+        saving: false,
+        error: '',
+        savedUrls: [],
+
+        async searchArticles() {
+            if (this.articleSearch.length < 2) {
+                this.articleResults = [];
+                return;
+            }
+            const resp = await fetch('/api/beam-articles?q=' + encodeURIComponent(this.articleSearch));
+            this.articleResults = await resp.json();
+        },
+
+        selectArticle(article) {
+            this.selectedArticle = article;
+            this.articleResults = [];
+            this.articleSearch = article.article_name;
+            this.$nextTick(() => {
+                if (this.$refs.urlInput) this.$refs.urlInput.focus();
+            });
+        },
+
+        clearArticle() {
+            this.selectedArticle = null;
+            this.articleSearch = '';
+            this.savedUrls = [];
+            this.$nextTick(() => {
+                if (this.$refs.articleInput) this.$refs.articleInput.focus();
+            });
+        },
+
+        detectDomain() {
+            this.error = '';
+            try {
+                if (this.currentUrl.length > 10) {
+                    let url = this.currentUrl;
+                    if (!url.startsWith('http')) url = 'https://' + url;
+                    const parsed = new URL(url);
+                    this.detectedDomain = parsed.hostname.replace('www.', '');
+                } else {
+                    this.detectedDomain = '';
+                }
+            } catch {
+                this.detectedDomain = '';
+            }
+        },
+
+        async saveUrl() {
+            if (!this.selectedArticle || this.currentUrl.length < 10 || this.saving) return;
+            this.saving = true;
+            this.error = '';
+
+            try {
+                const formData = new FormData();
+                formData.append('url', this.currentUrl);
+
+                const resp = await fetch('/articles/' + this.selectedArticle.beam_id + '/track', {
+                    method: 'POST',
+                    body: formData,
+                    redirect: 'manual',
+                });
+
+                if (resp.status === 303 || resp.status === 200 || resp.type === 'opaqueredirect') {
+                    this.savedUrls.push({
+                        url: this.currentUrl,
+                        competitor: this.detectedDomain,
+                    });
+                    this.currentUrl = '';
+                    this.detectedDomain = '';
+                    this.$nextTick(() => {
+                        this.$refs.urlInput.focus();
+                    });
+                } else {
+                    this.error = 'Kon URL niet opslaan. Probeer opnieuw.';
+                }
+            } catch (e) {
+                this.error = 'Fout bij opslaan: ' + e.message;
+            }
+            this.saving = false;
+        }
+    }
+}
+</script>
 {% endblock %}

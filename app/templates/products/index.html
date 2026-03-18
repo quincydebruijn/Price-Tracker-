@@ -7,10 +7,20 @@
             <h1 class="text-2xl font-bold tracking-tight" style="color:var(--text-main)">Gevolgde producten</h1>
             <p class="text-sm mt-1" style="color:var(--text-muted)">Producten die je bij concurrenten volgt</p>
         </div>
-        <a href="/products/create" class="px-4 py-2 rounded-lg text-sm font-medium"
-           style="background:var(--accent);color:var(--accent-text)">
-            + Product volgen
-        </a>
+        <div class="flex gap-2">
+            {% if products %}
+            <form method="POST" action="/scrape/all">
+                <button type="submit" class="px-4 py-2 rounded-lg text-sm font-medium border"
+                        style="border-color:var(--border);color:var(--text-main)">
+                    Alles scrapen
+                </button>
+            </form>
+            {% endif %}
+            <a href="/products/create" class="px-4 py-2 rounded-lg text-sm font-medium"
+               style="background:var(--accent);color:var(--accent-text)">
+                + Product volgen
+            </a>
+        </div>
     </div>
 
     <!-- Filter by competitor -->

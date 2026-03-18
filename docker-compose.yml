@@ -8,7 +8,7 @@ services:
       - .:/app
     environment:
       - DATABASE_URL=postgresql://tracker_user:tracker_password@tracker_postgres:5432/tracker_db
-      - BEAM_API_URL=${BEAM_API_URL:-https://100.68.192.61/api/price-tracker}
+      - BEAM_API_URL=${BEAM_API_URL:-http://host.docker.internal:80/api/price-tracker}
       - BEAM_API_KEY=${BEAM_API_KEY:-change-me-to-a-secure-key}
       - APP_ENV=${APP_ENV:-production}
       - SECRET_KEY=${SECRET_KEY:-change-me-to-a-random-string}
@@ -31,7 +31,7 @@ services:
       POSTGRES_USER: tracker_user
       POSTGRES_PASSWORD: tracker_password
     volumes:
-      - tracker_postgres_data:/var/lib/postgresql/data
+      - tracker_postgres_data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U tracker_user -d tracker_db"]
       interval: 10s

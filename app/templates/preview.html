@@ -1,0 +1,120 @@
+{% extends "layouts/app.html" %}
+{% block title %}URL Testen{% endblock %}
+{% block content %}
+<div class="max-w-5xl" x-data="previewTool()">
+    <div class="mb-6">
+        <h1 class="text-2xl font-bold tracking-tight" style="color:var(--text-main)">URL Testen</h1>
+        <p class="text-sm mt-1" style="color:var(--text-muted)">Bekijk wat de scraper ziet op een pagina</p>
+    </div>
+
+    <!-- URL invoer -->
+    <div class="rounded-xl border p-5 mb-6" style="background:var(--bg-surface);border-color:var(--border)">
+        <div class="flex gap-3">
+            <input type="url" x-model="url" x-ref="urlInput"
+                   @keydown.enter.prevent="testUrl()"
+                   placeholder="Plak een product-URL om te testen..."
+                   class="flex-1 px-4 py-2.5 rounded-lg border text-sm outline-none"
+                   style="background:var(--bg-base);border-color:var(--border);color:var(--text-main)"
+                   :disabled="loading"
+                   autofocus>
+            <button @click="testUrl()" :disabled="loading || url.length < 10"
+                    class="px-5 py-2.5 rounded-lg text-sm font-medium whitespace-nowrap"
+                    style="background:var(--accent);color:var(--accent-text)">
+                <span x-show="!loading">Testen</span>
+                <span x-show="loading">Laden...</span>
+            </button>
+        </div>
+        <p x-show="loading" class="text-xs mt-2 animate-pulse" style="color:var(--text-muted)">
+            Browser opent de pagina en maakt een screenshot... (kan 10-15 sec duren)
+        </p>
+    </div>
+
+    <!-- Error -->
+    <div x-show="error" x-cloak class="rounded-xl border p-5 mb-6"
+         style="background:var(--red-bg);border-color:var(--red-border)">
+        <p class="text-sm font-medium" style="color:var(--red-text)">Fout bij laden</p>
+        <p class="text-xs mt-1" style="color:var(--red-text)" x-text="error"></p>
+    </div>
+
+    <!-- Resultaat -->
+    <div x-show="result" x-cloak>
+        <!-- Gevonden data -->
+        <div class="rounded-xl border p-5 mb-4" style="background:var(--bg-surface);border-color:var(--border)">
+            <h2 class="text-base font-semibold mb-3" style="color:var(--text-main)">Gevonden gegevens</h2>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <div>
+                    <p class="text-xs" style="color:var(--text-muted)">Prijs</p>
+                    <p class="text-lg font-bold mt-0.5" :style="result?.price ? 'color:var(--green-text)' : 'color:var(--red-text)'"
+                       x-text="result?.price ? result.currency + ' ' + result.price : 'Niet gevonden'"></p>
+                </div>
+                <div>
+                    <p class="text-xs" style="color:var(--text-muted)">Productnaam</p>
+                    <p class="text-sm font-medium mt-0.5" style="color:var(--text-main)"
+                       x-text="result?.product_name || 'Niet gevonden'"></p>
+                </div>
+                <div>
+                    <p class="text-xs" style="color:var(--text-muted)">Voorraad</p>
+                    <p class="text-sm mt-0.5" style="color:var(--text-main)"
+                       x-text="result?.stock_status || 'Onbekend'"></p>
+                </div>
+                <div>
+                    <p class="text-xs" style="color:var(--text-muted)">Pagina titel</p>
+                    <p class="text-sm mt-0.5 truncate" style="color:var(--text-main)"
+                       x-text="result?.page_title || '-'"></p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Screenshot -->
+        <div class="rounded-xl border overflow-hidden" style="background:var(--bg-surface);border-color:var(--border)">
+            <div class="px-5 py-3 border-b flex items-center justify-between" style="border-color:var(--border)">
+                <h2 class="text-sm font-semibold" style="color:var(--text-main)">Screenshot</h2>
+                <span class="text-xs" style="color:var(--text-muted)" x-text="result?.url"></span>
+            </div>
+            <div class="p-2">
+                <img :src="'data:image/png;base64,' + result?.screenshot" class="w-full rounded-lg border"
+                     style="border-color:var(--border)" alt="Screenshot">
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function previewTool() {
+    return {
+        url: '',
+        loading: false,
+        error: '',
+        result: null,
+
+        async testUrl() {
+            if (this.url.length < 10 || this.loading) return;
+            this.loading = true;
+            this.error = '';
+            this.result = null;
+
+            try {
+                const formData = new FormData();
+                formData.append('url', this.url);
+
+                const resp = await fetch('/api/preview', {
+                    method: 'POST',
+                    body: formData,
+                });
+                const data = await resp.json();
+
+                if (data.success) {
+                    this.result = data;
+                } else {
+                    this.error = data.error || 'Onbekende fout';
+                }
+            } catch (e) {
+                this.error = 'Verbindingsfout: ' + e.message;
+            }
+
+            this.loading = false;
+        }
+    }
+}
+</script>
+{% endblock %}

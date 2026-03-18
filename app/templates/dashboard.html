@@ -13,28 +13,38 @@
 
     <!-- Stats cards -->
     <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
-        <div class="rounded-xl p-5 border" style="background:var(--bg-surface);border-color:var(--border)">
+        <a href="/?filter=all" class="rounded-xl p-5 border block transition-transform hover:scale-[1.02]" style="background:var(--bg-surface);border-color:var(--border)">
             <p class="text-sm font-medium" style="color:var(--text-muted)">Totaal producten</p>
             <p class="text-3xl font-bold mt-1" style="color:var(--text-main)">{{ total_products }}</p>
-        </div>
-        <div class="rounded-xl p-5 border" style="background:var(--green-bg);border-color:var(--green-border)">
+        </a>
+        <a href="/?filter=cheaper" class="rounded-xl p-5 border block transition-transform hover:scale-[1.02]" style="background:var(--green-bg);border-color:var(--green-border)">
             <p class="text-sm font-medium" style="color:var(--green-text)">Jij goedkoper</p>
             <p class="text-3xl font-bold mt-1" style="color:var(--green-text)">{{ cheaper_count }}</p>
-        </div>
-        <div class="rounded-xl p-5 border" style="background:var(--red-bg);border-color:var(--red-border)">
+        </a>
+        <a href="/?filter=expensive" class="rounded-xl p-5 border block transition-transform hover:scale-[1.02]" style="background:var(--red-bg);border-color:var(--red-border)">
             <p class="text-sm font-medium" style="color:var(--red-text)">Concurrent goedkoper</p>
             <p class="text-3xl font-bold mt-1" style="color:var(--red-text)">{{ more_expensive_count }}</p>
-        </div>
-        <div class="rounded-xl p-5 border" style="background:var(--blue-bg);border-color:var(--blue-border)">
+        </a>
+        <a href="/alerts" class="rounded-xl p-5 border block transition-transform hover:scale-[1.02]" style="background:var(--blue-bg);border-color:var(--blue-border)">
             <p class="text-sm font-medium" style="color:var(--blue-text)">Ongelezen alerts</p>
             <p class="text-3xl font-bold mt-1" style="color:var(--blue-text)">{{ unread_alerts }}</p>
-        </div>
+        </a>
     </div>
 
     <!-- Products table -->
-    <div class="rounded-xl border overflow-hidden" style="background:var(--bg-surface);border-color:var(--border)">
+    <div class="rounded-xl border overflow-hidden" style="background:var(--bg-surface);border-color:var(--border);overflow-x:auto">
         <div class="px-5 py-4 border-b flex items-center justify-between" style="border-color:var(--border)">
-            <h2 class="text-base font-semibold" style="color:var(--text-main)">Prijsvergelijking</h2>
+            <h2 class="text-base font-semibold" style="color:var(--text-main)">
+                Prijsvergelijking
+                {% if active_filter == 'cheaper' %}
+                <span class="text-xs font-normal ml-2 px-2 py-0.5 rounded-full" style="background:var(--green-bg);color:var(--green-text)">Jij goedkoper</span>
+                {% elif active_filter == 'expensive' %}
+                <span class="text-xs font-normal ml-2 px-2 py-0.5 rounded-full" style="background:var(--red-bg);color:var(--red-text)">Concurrent goedkoper</span>
+                {% endif %}
+                {% if active_filter %}
+                <a href="/" class="text-xs font-normal ml-2 underline" style="color:var(--text-muted)">Reset</a>
+                {% endif %}
+            </h2>
             <div class="flex gap-2">
                 <a href="/products/create"
                    class="px-3 py-1.5 rounded-lg text-sm font-medium"
@@ -97,11 +107,11 @@
                         {% if product.last_price and product.beam_selling_price %}
                             {% set diff = product.beam_selling_price|float - product.last_price|float %}
                             {% if diff > 0 %}
-                            <span class="text-sm font-medium" style="color:var(--green-text)">
+                            <span class="text-sm font-medium" style="color:var(--red-text)">
                                 +&euro; {{ "%.2f"|format(diff) }}
                             </span>
                             {% elif diff < 0 %}
-                            <span class="text-sm font-medium" style="color:var(--red-text)">
+                            <span class="text-sm font-medium" style="color:var(--green-text)">
                                 -&euro; {{ "%.2f"|format(diff|abs) }}
                             </span>
                             {% else %}
@@ -116,13 +126,13 @@
                             {% set diff = product.beam_selling_price|float - product.last_price|float %}
                             {% if diff > 0 %}
                             <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium"
-                                  style="background:var(--green-bg);color:var(--green-text);border:1px solid var(--green-border)">
-                                Jij goedkoper
+                                  style="background:var(--red-bg);color:var(--red-text);border:1px solid var(--red-border)">
+                                Zij goedkoper
                             </span>
                             {% elif diff < 0 %}
                             <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium"
-                                  style="background:var(--red-bg);color:var(--red-text);border:1px solid var(--red-border)">
-                                Zij goedkoper
+                                  style="background:var(--green-bg);color:var(--green-text);border:1px solid var(--green-border)">
+                                Jij goedkoper
                             </span>
                             {% else %}
                             <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium"

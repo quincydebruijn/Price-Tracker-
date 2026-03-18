@@ -1,0 +1,128 @@
+{% extends "layouts/app.html" %}
+{% block title %}Artikelen{% endblock %}
+{% block content %}
+<div class="max-w-7xl">
+    <div class="flex items-center justify-between mb-6">
+        <div>
+            <h1 class="text-2xl font-bold tracking-tight" style="color:var(--text-main)">Artikelen</h1>
+            <p class="text-sm mt-1" style="color:var(--text-muted)">{{ total }} artikelen uit Beam</p>
+        </div>
+    </div>
+
+    <!-- Search + filter -->
+    <form method="GET" action="/articles" class="flex gap-3 mb-6">
+        <div class="flex-1 relative">
+            <input type="text" name="q" value="{{ q }}" placeholder="Zoek op naam of artikelnummer..."
+                   class="w-full px-4 py-2.5 rounded-lg border text-sm outline-none"
+                   style="background:var(--bg-surface);border-color:var(--border);color:var(--text-main)"
+                   autofocus>
+        </div>
+        <select name="category"
+                class="px-3 py-2.5 rounded-lg border text-sm outline-none"
+                style="background:var(--bg-surface);border-color:var(--border);color:var(--text-main)"
+                onchange="this.form.submit()">
+            <option value="">Alle categorieen</option>
+            {% for cat in categories %}
+            <option value="{{ cat }}" {% if category == cat %}selected{% endif %}>{{ cat }}</option>
+            {% endfor %}
+        </select>
+        <button type="submit" class="px-4 py-2.5 rounded-lg text-sm font-medium"
+                style="background:var(--accent);color:var(--accent-text)">
+            Zoeken
+        </button>
+        {% if q or category %}
+        <a href="/articles" class="px-4 py-2.5 rounded-lg text-sm font-medium border"
+           style="border-color:var(--border);color:var(--text-main)">Reset</a>
+        {% endif %}
+    </form>
+
+    <!-- Results table -->
+    <div class="rounded-xl border overflow-hidden" style="background:var(--bg-surface);border-color:var(--border)">
+        {% if articles %}
+        <table class="w-full">
+            <thead>
+                <tr class="border-b" style="border-color:var(--border)">
+                    <th class="text-left text-xs font-medium px-5 py-3" style="color:var(--text-muted)">Artikelnr</th>
+                    <th class="text-left text-xs font-medium px-5 py-3" style="color:var(--text-muted)">Naam</th>
+                    <th class="text-left text-xs font-medium px-5 py-3" style="color:var(--text-muted)">Categorie</th>
+                    <th class="text-right text-xs font-medium px-5 py-3" style="color:var(--text-muted)">Verkoopprijs</th>
+                    <th class="text-right text-xs font-medium px-5 py-3" style="color:var(--text-muted)">Inkoopprijs</th>
+                    <th class="text-left text-xs font-medium px-5 py-3" style="color:var(--text-muted)">Leverancier</th>
+                    <th class="text-right text-xs font-medium px-5 py-3" style="color:var(--text-muted)"></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for a in articles %}
+                <tr class="border-b transition-colors" style="border-color:var(--border)"
+                    onmouseover="this.style.background='var(--bg-hover)'" onmouseout="this.style.background='transparent'">
+                    <td class="px-5 py-3">
+                        <span class="text-sm font-mono" style="color:var(--text-muted)">{{ a.article_number or '-' }}</span>
+                    </td>
+                    <td class="px-5 py-3">
+                        <span class="text-sm font-medium" style="color:var(--text-main)">{{ a.article_name or '-' }}</span>
+                    </td>
+                    <td class="px-5 py-3">
+                        {% if a.category_1 %}
+                        <span class="text-xs px-2 py-0.5 rounded-full" style="background:var(--purple-bg);color:var(--purple-text);border:1px solid var(--purple-border)">
+                            {{ a.category_1 }}
+                        </span>
+                        {% endif %}
+                    </td>
+                    <td class="px-5 py-3 text-right">
+                        <span class="text-sm font-medium" style="color:var(--text-main)">
+                            {% if a.selling_price %}&euro; {{ "%.2f"|format(a.selling_price|float) }}{% else %}-{% endif %}
+                        </span>
+                    </td>
+                    <td class="px-5 py-3 text-right">
+                        <span class="text-sm" style="color:var(--text-muted)">
+                            {% if a.purchase_price %}&euro; {{ "%.2f"|format(a.purchase_price|float) }}{% else %}-{% endif %}
+                        </span>
+                    </td>
+                    <td class="px-5 py-3">
+                        <span class="text-sm" style="color:var(--text-muted)">{{ a.supplier_name or '-' }}</span>
+                    </td>
+                    <td class="px-5 py-3 text-right">
+                        <a href="/articles/{{ a.beam_id }}" class="px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors"
+                           style="border-color:var(--border);color:var(--text-main)"
+                           onmouseover="this.style.background='var(--bg-hover)'" onmouseout="this.style.background='transparent'">
+                            Track
+                        </a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        <!-- Pagination -->
+        {% if total_pages > 1 %}
+        <div class="px-5 py-3 border-t flex items-center justify-between" style="border-color:var(--border)">
+            <span class="text-xs" style="color:var(--text-muted)">Pagina {{ page }} van {{ total_pages }}</span>
+            <div class="flex gap-2">
+                {% if page > 1 %}
+                <a href="/articles?q={{ q }}&category={{ category }}&page={{ page - 1 }}"
+                   class="px-3 py-1 rounded border text-sm"
+                   style="border-color:var(--border);color:var(--text-main)">Vorige</a>
+                {% endif %}
+                {% if page < total_pages %}
+                <a href="/articles?q={{ q }}&category={{ category }}&page={{ page + 1 }}"
+                   class="px-3 py-1 rounded border text-sm"
+                   style="border-color:var(--border);color:var(--text-main)">Volgende</a>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+
+        {% else %}
+        <div class="px-5 py-12 text-center">
+            <p class="text-sm" style="color:var(--text-muted)">
+                {% if q or category %}
+                Geen artikelen gevonden voor "{{ q }}".
+                {% else %}
+                Nog geen artikelen. Klik op "Sync met Beam" in de sidebar.
+                {% endif %}
+            </p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

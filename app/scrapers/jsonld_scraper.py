@@ -47,6 +47,11 @@ class JsonLdScraper(BaseScraper):
                 if result and result.price:
                     return result
 
+            # Auto-detect: try common Dutch webshop price selectors
+            result = self._extract_auto_detect(soup, url)
+            if result and result.price:
+                return result
+
             return ScrapeResult(url=url, success=False, error="Geen prijs gevonden op deze pagina")
 
         except Exception as e:
@@ -191,6 +196,92 @@ class JsonLdScraper(BaseScraper):
                     stock_status = "in_stock"
                 elif any(w in text for w in ("uitverkocht", "out of stock", "niet leverbaar")):
                     stock_status = "out_of_stock"
+
+        return ScrapeResult(
+            url=url,
+            product_name=name,
+            price=price,
+            stock_status=stock_status,
+        )
+
+    def _extract_auto_detect(self, soup: BeautifulSoup, url: str) -> ScrapeResult | None:
+        """Auto-detect price using common CSS selectors from Dutch/EU webshops."""
+        import re
+
+        # Common price selectors used by Lightspeed, Shopify, WooCommerce, Magento, CCV, etc.
+        price_selectors = [
+            "[itemprop='price']",
+            "[data-price]",
+            ".product-price .price",
+            ".product-price",
+            ".price-new",
+            ".current-price",
+            ".product__price",
+            ".price--current",
+            "span.price",
+            ".woocommerce-Price-amount",
+            ".special-price .price",
+            ".offer-price",
+            "#product-price",
+            ".product-info-price .price",
+        ]
+
+        price = None
+        for selector in price_selectors:
+            el = soup.select_one(selector)
+            if el:
+                # Check data-price attribute first
+                data_price = el.get("data-price") or el.get("content")
+                if data_price:
+                    price = ScrapeResult.parse_price(str(data_price))
+                if not price:
+                    price = ScrapeResult.parse_price(el.get_text())
+                if price and price > 0:
+                    break
+                price = None
+
+        # Last resort: find price pattern near product title
+        if not price:
+            price_pattern = re.compile(r'€\s*(\d+[.,]\d{2})')
+            for tag in soup.find_all(string=price_pattern):
+                parent = tag.parent
+                if parent and parent.name in ('span', 'div', 'p', 'strong', 'b'):
+                    match = price_pattern.search(tag)
+                    if match:
+                        candidate = ScrapeResult.parse_price(match.group(1))
+                        if candidate and candidate > 1:  # Skip €0,00
+                            price = candidate
+                            break
+
+        if not price:
+            return None
+
+        # Try to find product name
+        name = None
+        for sel in ["h1", "[itemprop='name']", ".product-title", ".product-name", ".product__title"]:
+            el = soup.select_one(sel)
+            if el:
+                name = el.get_text(strip=True)
+                break
+
+        # Try to find stock status
+        stock_status = None
+        stock_text = ""
+        for sel in [".stock", ".availability", "[itemprop='availability']", ".product-stock"]:
+            el = soup.select_one(sel)
+            if el:
+                stock_text = el.get_text(strip=True).lower()
+                break
+        if not stock_text:
+            # Search for common Dutch stock phrases
+            for tag in soup.find_all(string=re.compile(r'(op voorraad|leverbaar|uitverkocht|niet leverbaar)', re.I)):
+                stock_text = tag.strip().lower()
+                break
+        if stock_text:
+            if any(w in stock_text for w in ("op voorraad", "in stock", "leverbaar", "beschikbaar")):
+                stock_status = "in_stock"
+            elif any(w in stock_text for w in ("uitverkocht", "out of stock", "niet leverbaar")):
+                stock_status = "out_of_stock"
 
         return ScrapeResult(
             url=url,
